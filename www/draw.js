@@ -25,6 +25,7 @@ var drawGame = function (game, pen, w, h, contrast) {
   else if (game instanceof PartyGame) drawParty(game, pen, w, h, P);
   else if (game instanceof PeakGame) drawPeak(game, pen, w, h, P);
   else if (game instanceof CometGame) drawComet(game, pen, w, h, P);
+  else if (game instanceof MazeGame) drawMaze(game, pen, w, h, P);
 };
 
 function hud(pen, w, text, P) {
@@ -183,4 +184,39 @@ function drawComet(g, pen, w, h, P) {
     pen.circle(x, py - up - rowH * 0.3 * low, rowH * 0.18, body);
   }
   if (g.started > 0) pen.text("Ready!", w / 2, h / 2, 40, P.text, "center");
+}
+
+// Kip: a round golden hamster with puffy cheeks.  The beetles: shelled bugs with six legs.
+function drawMaze(g, pen, w, h, P) {
+  hud(pen, w, g.M.name + "   Lives " + g.lives + "   Berries " + g.berries + "   Score " + g.score + (g.sleepy > 0 ? "   Sleepy!" : ""), P);
+  const top = 40, s = Math.floor(Math.min(w / g.W, (h - top) / g.H)), ox = Math.floor((w - s * g.W) / 2);
+  const hedge = P.track === P.dark ? P.wall : [0.15, 0.4, 0.2];
+  for (let y = 0; y < g.H; y++) for (let x = 0; x < g.W; x++) {
+    const t = g.grid[y][x], X = ox + x * s, Y = top + y * s, cx = X + s / 2, cy = Y + s / 2;
+    if (t === "#") { pen.rect(X, Y, s, s, hedge); pen.circle(cx, cy, s * 0.3, P.green); }
+    else if (t === ".") pen.circle(cx, cy, s * 0.11, P.purple);
+    else if (t === "o") { pen.circle(cx, cy, s * 0.25, P.gold); pen.circle(cx, cy, s * 0.12, P.light); }
+    else if (t === "-") pen.rect(X, cy - 2, s, 4, P.white);
+  }
+  const colors = [[0.9, 0.25, 0.2], [0.2, 0.75, 0.85], [0.95, 0.6, 0.15], [0.7, 0.4, 0.95]];
+  for (const e of g.beetles) {
+    const cx = ox + e.x * s + s / 2, cy = top + e.y * s + s / 2;
+    if (e.mode === "home") { pen.circle(cx - s * 0.1, cy, s * 0.07, P.white); pen.circle(cx + s * 0.1, cy, s * 0.07, P.white); continue; }
+    const col = e.mode === "sleepy" ? (g.sleepy < 2 && Math.floor(g.sleepy * 6) % 2 ? P.white : [0.45, 0.5, 0.75]) : colors[e.i];
+    for (const side of [-1, 1]) for (const k of [-1, 0, 1]) pen.line(cx, cy + k * s * 0.15, cx + side * s * 0.42, cy + k * s * 0.22, P.dark === P.bg ? col : [0.1, 0.1, 0.1], 2);
+    pen.circle(cx, cy, s * 0.3, col);
+    pen.line(cx, cy - s * 0.3, cx, cy + s * 0.3, P.dark, 1);
+    pen.circle(cx, cy - s * 0.3, s * 0.13, col);
+    if (e.mode === "sleepy") pen.text("z", cx + s * 0.3, cy - s * 0.3, s * 0.35, P.white, "center");
+    else { pen.circle(cx - s * 0.06, cy - s * 0.33, s * 0.04, P.white); pen.circle(cx + s * 0.06, cy - s * 0.33, s * 0.04, P.white); }
+  }
+  if (!(g.caughtT > 0 && Math.floor(g.caughtT * 8) % 2)) {
+    const cx = ox + g.kip.x * s + s / 2, cy = top + g.kip.y * s + s / 2, fur = P.track === P.dark ? P.gold : [0.92, 0.7, 0.35];
+    pen.circle(cx - s * 0.2, cy - s * 0.25, s * 0.1, fur); pen.circle(cx + s * 0.2, cy - s * 0.25, s * 0.1, fur);
+    pen.circle(cx, cy + s * 0.04, s * 0.32, fur);
+    pen.circle(cx - s * 0.18, cy + s * 0.08, s * 0.11, P.white); pen.circle(cx + s * 0.18, cy + s * 0.08, s * 0.11, P.white);
+    pen.circle(cx - s * 0.1, cy - s * 0.06, s * 0.04, P.dark); pen.circle(cx + s * 0.1, cy - s * 0.06, s * 0.04, P.dark);
+    pen.circle(cx, cy + s * 0.04, s * 0.04, [0.9, 0.4, 0.5]);
+  }
+  if (g.started > 0) pen.text("Ready!", w / 2, top + (h - top) / 2, 40, P.text, "center");
 }

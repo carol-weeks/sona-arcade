@@ -16,7 +16,7 @@ app.whenReady().then(async () => {
       const go = t => { const b = btns().find(b => b.textContent.startsWith(t)) || btns().find(b => b.textContent.includes(t)); if (!b) throw new Error("no button " + t + " on " + document.title); b.click(); };
       const ok = (c, m) => { if (!c) throw new Error(m); };
       const said = []; window.speechSynthesis.speak = u => said.push(u.text);
-      ok(btns().length === 6, "menu has 4 games, settings and help");
+      ok(btns().length === 7, "menu has 5 games, settings and help");
       for (const g of GAMES) {
         go(g.name); go("Learn the sounds"); ok(btns().length > 10, "sound list"); btns()[0].click(); go("Back");
         go("Play"); await tick(300);
@@ -29,7 +29,7 @@ app.whenReady().then(async () => {
       }
       go("Settings"); document.querySelectorAll("input[type=checkbox]")[4].click(); go("Back");
       go("How to play"); ok(document.body.textContent.includes("LANTERN KEEP"), "help"); go("Back");
-      return "OK: 4 games played, " + said.length + " messages spoken";
+      return "OK: 5 games played, " + said.length + " messages spoken";
     })()`);
   } catch (e) { out = "FAIL " + e.message; }
   console.log(out, errors);

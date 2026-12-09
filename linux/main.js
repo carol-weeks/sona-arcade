@@ -11,7 +11,7 @@ const System = imports.system;
 let Gst = null;
 try { imports.gi.versions.Gst = "1.0"; Gst = imports.gi.Gst; Gst.init(null); } catch (e) { Gst = null; }
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const APP_ID = "org.sona.ArcadeQuest";
 const NAME = "Sona Arcade Quest";
 const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
@@ -151,7 +151,7 @@ function cairoPen(cr) {
 // ---- Help --------------------------------------------------------------------------
 const HELP = `HOW TO PLAY SONA ARCADE QUEST
 
-Four games in one app, for blind and sighted players. Every game talks, and
+Five games in one app, for blind and sighted players. Every game talks, and
 its sounds come from the left or the right to show where things are. Use
 headphones if you can.
 
@@ -202,6 +202,18 @@ Each thing makes its own sound from its lane before you reach it:
   sparks: a sparkle. Go to their lane to pick them up.
 Sparks guard you: if you are hit while you have sparks, you lose the sparks
 instead of a life. 50 sparks give an extra life.
+
+MOONBERRY MAZE (maze chase)
+You are Kip the hamster. Eat every glowberry in three garden mazes while four
+night beetles hunt you: Snip chases you straight on, Clatter tries to get in
+front of you, Bumble comes close then wanders off, Whirr turns at random.
+Arrow keys: choose your way. Kip keeps going until a hedge stops him.
+Space: stop.  W: the open ways.  L: where the berries and beetles are.
+Each beetle has its own chirp, from its side; a buzz means one is very close.
+At a crossing, soft ticks tell the open ways: left and right from their side,
+a high tick for up and a low tick for down. When you stop eating for a while,
+a double ping points to the nearest berry. A sunseed makes the beetles sleepy:
+walk into a snoring beetle to shoo it home for points.
 
 Each game has "Learn the sounds" on its page, to hear every sound with its
 meaning, and three difficulties: Easy, Normal and Hard.
@@ -333,6 +345,7 @@ class Win {
     }
     if (info.id === "keep") extra.push(this.check("_Easy aim: the staff turns to a monster next to you", "easyAim"));
     if (info.id === "peak") extra.push(this.check("Ladder _beacon: a soft ping from the nearest ladder up", "beacon"));
+    if (info.id === "maze") extra.push(this.check("Berry _beacon: a soft ping toward the nearest berry", "beacon"));
     this.page("game", info.name, [
       this.label(info.kind + ". " + info.desc),
       this.label("Keys: " + info.keys),
@@ -497,7 +510,7 @@ class Win {
 // A self-test for hidden screens: SONA_ARCADE_SELFTEST=<folder> plays each game
 // a little, saves a picture of it in the folder, and quits.
 function selfTest(w, dir) {
-  const plans = { keep: ["up", "up", "left", "act", "look", "around", "alt"], party: ["act"], peak: ["right", "right", "act", "look"], comet: ["left", "act", "down", "look"] };
+  const plans = { keep: ["up", "up", "left", "act", "look", "around", "alt"], party: ["act"], peak: ["right", "right", "act", "look"], comet: ["left", "act", "down", "look"], maze: ["left", "up", "around", "look", "right"] };
   let i = 0;
   const next = () => {
     if (i >= NS.GAMES.length) { w.settingsPage(); w.helpPage(); w.menu(); print("SELFTEST OK " + NS.GAMES.length + " games"); w.quit(); return false; }

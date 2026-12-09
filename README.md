@@ -1,6 +1,6 @@
 # Sona Arcade Quest
 
-Four original games in one app, made for blind and sighted players. For Linux (NixOS,
+Five original games in one app, made for blind and sighted players. For Linux (NixOS,
 GTK 3), Android and Windows.
 
 * **Lantern Keep**, an adventure. Rowan the red panda, ranger of the valley lantern, explores a valley
@@ -13,6 +13,9 @@ GTK 3), Android and Windows.
   jumps over the boulders that Rumbold the stone giant rolls down.
 * **Comet Run**, a speed game. Skye the swift races down a three-lane sky track,
   jumping spikes, ducking bars, dodging walls and gathering sparks.
+* **Moonberry Maze**, a maze chase. Kip the hamster eats glowberries in three garden
+  mazes while four night beetles, Snip, Clatter, Bumble and Whirr, hunt him. A sunseed
+  makes the beetles sleepy, so Kip can shoo them home.
 
 All characters, places, pictures, sounds and music are original and were made for this
 app. The music and sound effects are made by the app itself from simple waves.
@@ -21,10 +24,10 @@ app. The music and sound effects are made by the app itself from simple waves.
 
 * Every game speaks: rooms and what is in them, whose turn it is, what just happened.
 * Sounds come from the left or right to show where things are: monsters, boulders,
-  ladders, things on the track. Louder means closer. Use headphones if you can.
+  ladders, things on the track, the beetles in the maze. Louder means closer. Use headphones if you can.
 * Every game has **Learn the sounds**, to hear each sound with its meaning.
 * L looks around, S tells the score, R repeats the last message, F1 tells the keys.
-* Easy, Normal and Hard. Easy aim in Lantern Keep and a ladder beacon in Boulder Peak.
+* Easy, Normal and Hard. Easy aim in Lantern Keep, a ladder beacon in Boulder Peak and a berry beacon in Moonberry Maze.
 * High contrast and large text. On Linux it speaks with the voice chosen for all your
   apps, and the menus work with your screen reader.
 
@@ -40,7 +43,7 @@ app. The music and sound effects are made by the app itself from simple waves.
   shared by all three versions. Linux app: `linux/main.js` (GJS). Phone and Windows:
   `www/app.js`.
 * `node tests/test_games.js` plays every game with computer players (they win Lantern
-  Keep and Comet Run every time) and checks every sound exists.
+  Keep and Comet Run every time and clear Moonberry Maze) and checks every sound exists.
 * `electron tests/web_smoke.js` (on a hidden display) tests the phone and Windows app.
 * Android: `cd mobile/android && nix-shell sdk.nix --run ./build.sh`.
 * Windows: `nix-shell -p curl unzip zip nsis librsvg imagemagick python3 --run windows/build.sh`.

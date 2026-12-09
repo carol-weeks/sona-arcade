@@ -105,7 +105,7 @@ function select(label, items, current, onChange) {
 function menu() {
   music("menu");
   const games = GAMES.map((g, i) => button((i + 1) + ". " + g.name + ": " + g.kind, () => gamePage(g), g.desc + (S.best[g.id] ? " Best score " + S.best[g.id] + "." : "")));
-  page(NAME, [el("p", { textContent: "Four games you can play by sound alone or by sight. Headphones help you hear where things are." }), ...games,
+  page(NAME, [el("p", { textContent: "Five games you can play by sound alone or by sight. Headphones help you hear where things are." }), ...games,
     button("Settings", settings), button("How to play", help)], games[0]);
 }
 function gamePage(info) {
@@ -117,6 +117,7 @@ function gamePage(info) {
   }
   if (info.id === "keep") extra.push(check("Easy aim: the staff turns to a monster next to you", "easyAim"));
   if (info.id === "peak") extra.push(check("Ladder beacon: a soft ping from the nearest ladder up", "beacon"));
+  if (info.id === "maze") extra.push(check("Berry beacon: a soft ping toward the nearest berry", "beacon"));
   const playB = button("Play " + info.name, () => start(info));
   page(info.name, [el("p", { textContent: info.kind + ". " + info.desc }), el("p", { textContent: "Keys: " + info.keys }), playB,
     select("Difficulty", [["Easy", "Easy"], ["Normal", "Normal"], ["Hard", "Hard"]], S.difficulty, v => { S.difficulty = v; save(); }),
@@ -151,9 +152,10 @@ function start(which) {
   const pad = el("div", { className: "pad" });
   const btn = (t, a) => pad.append(button(t, () => act(a)));
   btn("Left", "left"); btn("Up", "up"); btn("Down", "down"); btn("Right", "right");
-  btn(info.id === "keep" ? "Staff" : info.id === "party" ? "Roll / OK" : "Jump", "act");
+  btn(info.id === "keep" ? "Staff" : info.id === "party" ? "Roll / OK" : info.id === "maze" ? "Stop" : "Jump", "act");
   if (info.id === "keep") btn("Bomb", "alt");
   if (info.id === "keep") btn("Next to me", "around");
+  if (info.id === "maze") btn("Open ways", "around");
   if (info.id === "party") { btn("Yes", "yes"); btn("No", "no"); }
   btn("Look", "look"); btn("Status", "status"); btn("Repeat", "repeat");
   pad.append(button("Pause", pause));
@@ -238,7 +240,7 @@ addEventListener("keydown", e => {
 window.appBack = () => { if (backFn) { backFn(); return true; } return false; };
 window.appPause = () => { if (game && !paused) pause(); stopMusic(); song = null; };
 
-const HELP_TEXT = `Four games in one app, for blind and sighted players. Every game talks, and its sounds come from the left or the right to show where things are. Use headphones if you can. On a phone, use the big buttons under the game. With a keyboard, use the arrow keys and Space.
+const HELP_TEXT = `Five games in one app, for blind and sighted players. Every game talks, and its sounds come from the left or the right to show where things are. Use headphones if you can. On a phone, use the big buttons under the game. With a keyboard, use the arrow keys and Space.
 
 Keys in every game: Escape or P pauses. L looks around. S tells the score. R repeats the last message. F1 tells the keys.
 
@@ -249,6 +251,8 @@ STARFALL PARTY, a party board game for one to four people. The computer plays th
 BOULDER PEAK, a climbing game. You are Tuck the pika. Climb five ledges to Dot the baby yak at the top right, while Rumbold the stone giant rolls boulders. Left and Right walk. Up and Down climb a ladder. Space jumps. A rumble from one side means a boulder is coming; two quick high beeps mean jump now. The soft double ping comes from the side of the nearest ladder up.
 
 COMET RUN, a speed game. You are Skye the swift. Race through three zones on a three-lane track. Left and Right change lanes. Up or Space jumps over spikes. Down ducks under low bars. Change lanes to miss a wall. Every thing makes its own sound from its lane before you reach it. Sparks guard you from one hit.
+
+MOONBERRY MAZE, a maze chase. You are Kip the hamster. Eat every glowberry in three garden mazes while four night beetles hunt you: Snip, Clatter, Bumble and Whirr. Arrow keys choose your way, and Kip keeps going until a hedge stops him. Space stops. W tells the open ways. Each beetle chirps from its side, and a buzz means one is very close. Soft ticks at a crossing tell the open ways. A sunseed makes the beetles sleepy: walk into a snoring beetle to shoo it home.
 
 Each game has "Learn the sounds" on its page. Sona Arcade Quest is free software under the GNU General Public License, version 3 or later. All characters, places and music are original.`;
 

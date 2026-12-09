@@ -179,6 +179,27 @@ var SOUND_DEFS = (function () {
   d.cleared_low = () => t(440, 0.08, 0.2, "tri", 20);
   d.lose_sparks = () => m([...[2637, 2349, 1976, 1760, 1568, 1319].map((f, i) => [i * 0.04, t(f, 0.12, 0.2, "sine", 15)]), [0, nz(0.2, 0.3, 15, 2)]]);
   d.zone_clear = () => m([...[523, 659, 784, 1047, 1319].map((f, i) => [i * 0.1, t(f, 0.4, 0.22, "square", 6)]), [0.5, t(1568, 0.8, 0.2, "tri", 2)]]);
+  // Moonberry Maze
+  d.maze_berry = () => m([[0, t(1568, 0.04, 0.22, "sine", 40)], [0.02, nz(0.02, 0.15, 150, 2, false, 31)]]);
+  d.maze_berry2 = () => m([[0, t(1397, 0.04, 0.22, "sine", 40)], [0.02, nz(0.02, 0.15, 150, 2, false, 32)]]);
+  d.maze_step = () => nz(0.02, 0.2, 150, 3, false, 33);
+  d.maze_stop = () => t(500, 0.08, 0.2, "tri", 25, 350);
+  d.maze_turn = () => t(900, 0.03, 0.15, "sine", 60);
+  d.maze_sunseed = () => m([...[523, 698, 880, 1047].map((f, i) => [i * 0.06, t(f, 0.3, 0.2, "tri", 6)]), [0.2, nz(0.4, 0.15, 0, 20, true, 34)]]);
+  d.maze_waking = () => m([0, 0.25, 0.5].map(o => [o, t(660, 0.12, 0.25, "square", 12, 760)]));
+  d.maze_shoo = () => m([[0, t(400, 0.35, 0.3, "tri", 4, 1400)], [0.1, nz(0.2, 0.2, 15, 3, false, 35)]]);
+  d.maze_caught = () => m([[0, nz(0.25, 0.4, 10, 2, false, 36)], ...[784, 659, 523, 392, 262].map((f, i) => [0.1 + i * 0.12, t(f, 0.2, 0.25, "tri", 8)])]);
+  d.maze_release = () => t(220, 0.25, 0.25, "saw", 6, 330);
+  d.maze_near = () => m([[0, t(180, 0.18, 0.4, "saw", 8)], [0.2, t(180, 0.18, 0.4, "saw", 8)]]);
+  d.maze_snore = () => m([[0, nz(0.4, 0.2, 0, 30, true, 37)], [0, t(110, 0.4, 0.12, "sine", 2, 90)]]);
+  d.maze_chirp_0 = () => m([[0, t(2200, 0.04, 0.22, "square", 40)], [0.06, t(2200, 0.04, 0.22, "square", 40)]]);
+  d.maze_chirp_1 = () => m([0, 0.04, 0.08, 0.12].map(o => [o, nz(0.025, 0.3, 120, 1, false, 40 + o * 100)]));
+  d.maze_chirp_2 = () => t(260, 0.25, 0.25, "saw", 5, 300);
+  d.maze_chirp_3 = () => t(1200, 0.2, 0.2, "sine", 6, 1800);
+  for (const [dir, f] of [["up", 1175], ["down", 392], ["left", 784], ["right", 784]]) {
+    d["maze_open_" + dir] = () => t(f, 0.05, 0.25, "tri", 40);
+    d["maze_beacon_" + dir] = () => m([[0, t(f, 0.08, 0.25, "sine", 18)], [0.1, t(f * 1.26, 0.08, 0.25, "sine", 18)]]);
+  }
   return d;
 })();
 var SOUND_NAMES = Object.keys(SOUND_DEFS);
@@ -196,6 +217,8 @@ var MUSIC = {
     bass: "C3 . E3 . G3 . E3 . | G2 . B2 . D3 . B2 . | C3 . E3 . A2 . C3 . | F2 . A2 . G2 . B2 . | C3 . E3 . G3 . E3 . | D3 . F3 . A2 . F3 . | G2 . B2 . G2 . B2 . | C3 . G2 . C3 . . .", drums: "k.hsk.hs", vol: 0.45 },
   peak: { bpm: 120, lead: "D5 - D5 F5 A5 - G5 F5 | E5 - C5 - D5 - - - | D5 - D5 F5 A5 - C6 A5 | Bb5 - A5 - G5 - - - | G5 - F5 - E5 - D5 - | C5 - E5 - G5 - F5 E5 | D5 - A4 - D5 F5 E5 C5 | D5 - - - . . . .",
     bass: "D3 . A2 . D3 . A2 . | C3 . G2 . D3 . A2 . | D3 . A2 . F3 . C3 . | G2 . D3 . G2 . D3 . | Bb2 . F3 . A2 . E3 . | C3 . G3 . C3 . G3 . | D3 . A2 . A2 . E3 . | D3 . A2 . D3 . . .", drums: "k.h.s.hh", vol: 0.45 },
+  maze: { bpm: 126, lead: "A5 - . A5 G5 E5 C5 D5 | E5 - . . D5 C5 A4 - | C5 - . C5 D5 E5 G5 A5 | G5 - E5 - D5 - . . | A5 - . A5 C6 A5 G5 E5 | F5 - . F5 E5 D5 C5 - | D5 - E5 - C5 - A4 - | A4 - - - . . . .",
+    bass: "A2 . E3 . A2 . E3 . | C3 . G3 . C3 . G3 . | F2 . C3 . F2 . C3 . | G2 . D3 . G2 . D3 . | A2 . E3 . A2 . E3 . | D3 . A3 . D3 . A3 . | E2 . B2 . E2 . G#2 . | A2 . E3 . A2 . . .", drums: "k.hsk.hh", vol: 0.42 },
   comet: { bpm: 152, lead: "E5 G5 B5 E6 D6 B5 G5 B5 | C6 - B5 - A5 - G5 - | F#5 A5 B5 D6 C#6 B5 A5 F#5 | G5 - A5 - B5 - - - | E5 G5 B5 E6 D6 B5 G5 B5 | C6 - D6 - E6 - C6 - | B5 A5 G5 F#5 G5 A5 B5 D6 | E6 - - - . . . .",
     bass: "E3 E3 . E3 B2 B2 . B2 | C3 C3 . C3 G2 G2 . G2 | D3 D3 . D3 A2 A2 . A2 | G2 G2 . G2 B2 B2 . B2 | E3 E3 . E3 B2 B2 . B2 | A2 A2 . A2 C3 C3 . C3 | D3 D3 . D3 B2 B2 . B2 | E3 E3 . E3 E2 . . .", drums: "khshkhsh", vol: 0.45 }
 };
@@ -251,7 +274,12 @@ var SOUND_GUIDE = {
   comet: [["run", "Skye's wingbeats."], ["swish", "You changed lanes."], ["warn_spark", "Sparks ahead. Go to their side to pick them up."], ["spark", "You picked up a spark."],
     ["warn_spike", "Spikes ahead in that lane."], ["now_spike", "Spikes right in front of you: jump now!"], ["warn_bar", "A low bar ahead."], ["now_bar", "Low bar in front of you: duck now!"],
     ["warn_wall", "A wall ahead in that lane."], ["now_wall", "A wall in front of you: change lanes now!"], ["warn_spring", "A spring ahead. Run onto it for a big bounce."],
-    ["cleared", "You cleared the spikes."], ["lose_sparks", "Hit! You lost your sparks but kept your life."], ["crash", "Hit! You lost a life."]]
+    ["cleared", "You cleared the spikes."], ["lose_sparks", "Hit! You lost your sparks but kept your life."], ["crash", "Hit! You lost a life."]],
+  maze: [["maze_berry", "Kip eats a glowberry."], ["bump", "A hedge: Kip stops."], ["maze_open_left", "A tick on the left: you can go left."], ["maze_open_right", "A tick on the right: you can go right."],
+    ["maze_open_up", "A high tick: you can go up."], ["maze_open_down", "A low tick: you can go down."], ["maze_beacon_left", "The berry beacon: the nearest berry is this way. High means up, low means down."],
+    ["maze_chirp_0", "Snip's chirp."], ["maze_chirp_1", "Clatter's clicks."], ["maze_chirp_2", "Bumble's buzz."], ["maze_chirp_3", "Whirr's whistle."],
+    ["maze_near", "Danger! A beetle is very close, on this side."], ["maze_sunseed", "A sunseed: the beetles get sleepy."], ["maze_snore", "A sleepy beetle. Go and shoo it!"],
+    ["maze_waking", "The beetles are waking up!"], ["maze_shoo", "You shooed a beetle home."], ["maze_caught", "A beetle caught Kip."]]
 };
 
 // Make a WAV file (16 bit, mono) from samples. Used by the Linux app.

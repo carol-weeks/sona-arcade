@@ -1216,6 +1216,311 @@ var CometGame = class extends GameBase {
   }
 };
 
+// ---- 5. Moonberry Maze: a maze chase --------------------------------------------
+// Kip the hamster eats every glowberry in a garden maze, while four night
+// beetles hunt for him. A sunseed makes the beetles sleepy for a while: then
+// Kip can shoo them back to their nest for points.
+// # hedge  . glowberry  o sunseed  (space) empty path  - nest gate  N nest  K Kip
+var MAZES = [
+  { name: "Moonberry Garden", map: [
+    "###################",
+    "#o.......#.......o#",
+    "#.##.###.#.###.##.#",
+    "#.................#",
+    "#.##.#.#####.#.##.#",
+    "#....#.......#....#",
+    "####.#.##-##.#.####",
+    "#....#.#NNN#.#....#",
+    "#.##.#.#####.#.##.#",
+    "#........K........#",
+    "#.##.###.#.###.##.#",
+    "#o.......#.......o#",
+    "###################"] },
+  { name: "Thornwood Tangle", map: [
+    "###################",
+    "#o....#.....#....o#",
+    "#.##.##.###.##.##.#",
+    "#.#.............#.#",
+    "#.#.###.###.###.#.#",
+    "#.......#-#.......#",
+    "###.###.#N#.###.###",
+    "#.......###.......#",
+    "#.##.#.......#.##.#",
+    "#....#.##K##.#....#",
+    "#.##.....#.....##.#",
+    "#o...#.......#...o#",
+    "###################"] },
+  { name: "Starlight Hedge", map: [
+    "###################",
+    "#........#........#",
+    "#o##.###.#.###.##o#",
+    "#.................#",
+    "#.#.##.##-##.##.#.#",
+    "#.#....#NNN#....#.#",
+    "#.#.##.#####.##.#.#",
+    "#.................#",
+    "#.##.#.##K##.#.##.#",
+    "#o...#...#...#...o#",
+    "#.##...#...#...##.#",
+    "#........#........#",
+    "###################"] }
+];
+var BEETLES = [
+  { name: "Snip", way: "chases you straight on" },
+  { name: "Clatter", way: "tries to get in front of you" },
+  { name: "Bumble", way: "comes close, then wanders off to its corner" },
+  { name: "Whirr", way: "turns this way and that at random" }
+];
+var MAZE_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+var MAZE_BACK = { up: "down", down: "up", left: "right", right: "left" };
+
+var MazeGame = class extends GameBase {
+  constructor(opts) {
+    super(opts);
+    this.title = "Moonberry Maze";
+    this.lives = 3; this.mazeN = 0; this.loop = 0;
+    this.beacon = this.opts.beacon !== false;
+    this.loadMaze(true);
+  }
+  intro() {
+    return "Moonberry Maze. You are Kip the hamster. Eat every glowberry in the garden maze, but keep away from the four night beetles: " +
+      BEETLES.map(b => b.name + ", who " + b.way).join("; ") + ". Eat a sunseed and the beetles get sleepy: then you can shoo them home for points. " +
+      "Arrow keys choose your way; Kip keeps going until a hedge stops him. Space stops. W tells the open ways. L tells where the berries and beetles are. " +
+      "Each beetle chirps from its side. A buzz means a beetle is close!";
+  }
+  get M() { return MAZES[this.mazeN]; }
+  speed() { return this.level * (1 + this.loop * 0.2) * (1 + this.mazeN * 0.08); }
+  loadMaze(first) {
+    this.grid = this.M.map.map(r => r.split(""));
+    this.H = this.grid.length; this.W = this.grid[0].length;
+    this.berries = 0; this.nest = [];
+    for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) {
+      const t = this.grid[y][x];
+      if (t === "." || t === "o") this.berries++;
+      if (t === "N") this.nest.push([x, y]);
+      if (t === "-") this.gate = [x, y];
+      if (t === "K") { this.home = [x, y]; this.grid[y][x] = " "; }
+    }
+    this.resetPositions();
+    this.snd(first ? "go" : "level");
+    this.say(this.M.name + ", maze " + (this.mazeN + 1) + " of 3. " + plural(this.berries, "glowberry", "glowberries") + " to eat.", true);
+  }
+  resetPositions() {
+    this.kip = { x: this.home[0], y: this.home[1], dir: null, want: null, t: 0 };
+    this.beetles = BEETLES.map((b, i) => {
+      const n = this.nest[i % this.nest.length];
+      return { name: b.name, i, x: n[0], y: n[1], dir: "up", mode: "nest", wait: 1 + i * 3.5 / this.speed(), t: 0 };
+    });
+    this.sleepy = 0; this.shooed = 0; this.chirpT = 0.5; this.nearT = 0; this.beaconT = 2; this.ate = 0; this.started = 1.2; this.caughtT = 0;
+  }
+  open(x, y, beetle) {
+    if (y < 0 || y >= this.H || x < 0 || x >= this.W) return false;
+    const t = this.grid[y][x];
+    if (t === "#") return false;
+    if ((t === "-" || t === "N") && !beetle) return false;
+    return true;
+  }
+  ways(x, y, beetle) { return Object.keys(MAZE_DIRS).filter(d => this.open(x + MAZE_DIRS[d][0], y + MAZE_DIRS[d][1], beetle)); }
+  pan(x) { return (x - this.kip.x) / 6 * 0.9; }
+  absPan(x) { return (x - 9) / 9 * 0.9; }
+  // Steps along the paths from (x, y) to every cell.
+  dist(x, y, beetle) {
+    const d = new Map(), q = [[x, y]];
+    d.set(x + "," + y, 0);
+    while (q.length) {
+      const [cx, cy] = q.shift(), n = d.get(cx + "," + cy);
+      for (const k in MAZE_DIRS) {
+        const nx = cx + MAZE_DIRS[k][0], ny = cy + MAZE_DIRS[k][1];
+        if (!this.open(nx, ny, beetle) || d.has(nx + "," + ny)) continue;
+        d.set(nx + "," + ny, n + 1); q.push([nx, ny]);
+      }
+    }
+    return d;
+  }
+  nearestBerry() {
+    // Breadth-first: the first step toward the nearest berry, and how far it is.
+    const seen = new Set([this.kip.x + "," + this.kip.y]), q = [[this.kip.x, this.kip.y, null, 0]];
+    while (q.length) {
+      const [x, y, first, n] = q.shift();
+      const t = this.grid[y][x];
+      if (n > 0 && (t === "." || t === "o")) return { x, y, first, n };
+      for (const k in MAZE_DIRS) {
+        const nx = x + MAZE_DIRS[k][0], ny = y + MAZE_DIRS[k][1];
+        if (!this.open(nx, ny) || seen.has(nx + "," + ny)) continue;
+        seen.add(nx + "," + ny); q.push([nx, ny, first || k, n + 1]);
+      }
+    }
+    return null;
+  }
+  waysText() {
+    const w = this.ways(this.kip.x, this.kip.y);
+    return "Open: " + w.join(", ") + ".";
+  }
+  look() {
+    const b = this.nearestBerry();
+    let t = plural(this.berries, "glowberry", "glowberries") + " left. ";
+    if (b) t += "The nearest is " + offsetText(b.x - this.kip.x, b.y - this.kip.y) + ", go " + b.first + " first. ";
+    t += this.waysText() + " ";
+    t += this.beetles.map(e => e.name + (e.mode === "nest" || e.mode === "home" ? " is in the nest" : (e.mode === "sleepy" ? ", sleepy, " : " ") + offsetText(e.x - this.kip.x, e.y - this.kip.y))).join(". ") + ".";
+    return t;
+  }
+  status() { return plural(this.lives, "life", "lives") + ". Score " + this.score + ". " + this.M.name + ", " + plural(this.berries, "glowberry", "glowberries") + " left." + (this.sleepy > 0 ? " The beetles are sleepy." : ""); }
+  press(a) {
+    if (this.over) return;
+    if (a === "look") { this.say(this.look(), true); return; }
+    if (a === "status") { this.say(this.status(), true); return; }
+    if (a === "around") { this.say(this.waysText(), true); return; }
+    if (a === "act" || a === "wait") { this.kip.dir = null; this.kip.want = null; this.snd("maze_stop", 0, 0.5); return; }
+    if (!MAZE_DIRS[a]) return;
+    this.kip.want = a;
+    if (!this.kip.dir) {
+      if (this.open(this.kip.x + MAZE_DIRS[a][0], this.kip.y + MAZE_DIRS[a][1])) { this.kip.dir = a; this.kip.t = 1; }
+      else this.snd("bump", a === "left" ? -0.7 : a === "right" ? 0.7 : 0, 0.6);
+    }
+  }
+  tick(dt) {
+    if (this.over) return;
+    if (this.started > 0) { this.started -= dt; return; }
+    if (this.caughtT > 0) { this.caughtT -= dt; if (this.caughtT <= 0) this.afterCaught(); return; }
+    const sp = this.speed();
+    if (this.sleepy > 0) {
+      const was = this.sleepy;
+      this.sleepy -= dt;
+      if (was > 2 && this.sleepy <= 2) this.snd("maze_waking");
+      if (this.sleepy <= 0) { for (const e of this.beetles) if (e.mode === "sleepy") e.mode = "chase"; }
+    }
+    // Kip
+    const k = this.kip;
+    if (k.dir) {
+      k.t += dt * 5.5 * Math.min(1.25, Math.max(0.85, sp));
+      if (k.t >= 1) { k.t = 0; this.moveKip(); if (this.over) return; }
+    }
+    // Beetles
+    for (const e of this.beetles) {
+      if (e.mode === "nest") { e.wait -= dt; if (e.wait <= 0) { e.mode = "chase"; this.snd("maze_release", this.pan(e.x), 0.5); } else continue; }
+      const rate = e.mode === "home" ? 9 : e.mode === "sleepy" ? 2.6 : 4.4;
+      e.t += dt * rate * sp;
+      if (e.t >= 1) { e.t = 0; this.moveBeetle(e); }
+    }
+    this.checkMeet();
+    this.cues(dt);
+  }
+  moveKip() {
+    const k = this.kip;
+    if (k.want && k.want !== k.dir && this.open(k.x + MAZE_DIRS[k.want][0], k.y + MAZE_DIRS[k.want][1])) { k.dir = k.want; this.snd("maze_turn", 0, 0.35); }
+    const [dx, dy] = MAZE_DIRS[k.dir];
+    if (!this.open(k.x + dx, k.y + dy)) {
+      this.snd("bump", 0, 0.5); k.dir = null; this.openCue(); return;
+    }
+    k.x += dx; k.y += dy;
+    const t = this.grid[k.y][k.x];
+    if (t === ".") { this.grid[k.y][k.x] = " "; this.berries--; this.score += 10; this.ate = 1.5; this.snd(this.berries % 2 ? "maze_berry" : "maze_berry2", this.absPan(k.x), 0.55); }
+    else if (t === "o") {
+      this.grid[k.y][k.x] = " "; this.berries--; this.score += 50; this.ate = 1.5;
+      this.sleepy = Math.max(3, 7.5 / Math.max(0.8, this.speed())); this.shooed = 0;
+      for (const e of this.beetles) if (e.mode === "chase") { e.mode = "sleepy"; e.dir = MAZE_BACK[e.dir] || e.dir; }
+      this.snd("maze_sunseed");
+      this.say("Sunseed! The beetles are sleepy. Shoo them!", true);
+    } else this.snd("maze_step", this.absPan(k.x), 0.2);
+    if (this.berries <= 0) { this.clearMaze(); return; }
+    // At a crossing, tell which ways are open.
+    if (this.ways(k.x, k.y).length > 2) this.openCue();
+  }
+  openCue() {
+    const back = this.kip.dir ? MAZE_BACK[this.kip.dir] : null;
+    for (const d of this.ways(this.kip.x, this.kip.y)) if (d !== back) this.snd("maze_open_" + d, d === "left" ? -0.8 : d === "right" ? 0.8 : 0, 0.35);
+  }
+  target(e) {
+    const k = this.kip;
+    if (e.mode === "home") return this.gate;
+    if (e.i === 1 && k.dir) return [k.x + MAZE_DIRS[k.dir][0] * 3, k.y + MAZE_DIRS[k.dir][1] * 3];
+    if (e.i === 2 && Math.abs(e.x - k.x) + Math.abs(e.y - k.y) < 5) return [1, this.H - 2];
+    return [k.x, k.y];
+  }
+  moveBeetle(e) {
+    if (e.mode === "home" && e.x === this.gate[0] && e.y === this.gate[1]) {
+      const n = this.nest[e.i % this.nest.length]; e.x = n[0]; e.y = n[1]; e.mode = "nest"; e.wait = 2.5; return;
+    }
+    let ways = this.ways(e.x, e.y, true).filter(d => d !== MAZE_BACK[e.dir]);
+    // Only beetles going home walk back into the nest.
+    if (e.mode !== "home") ways = ways.filter(d => { const t = this.grid[e.y + MAZE_DIRS[d][1]][e.x + MAZE_DIRS[d][0]]; return t !== "N" && t !== "-"; }) ;
+    if (!ways.length) ways = this.ways(e.x, e.y, true);
+    if (!ways.length) return;
+    let pick;
+    if (e.mode === "sleepy") {
+      pick = ways.sort((a, b) => this.far(e, b) - this.far(e, a))[0];
+      if (this.rng() < 0.3) pick = this.rng.pick(ways);
+    } else if (e.i === 3 && e.mode === "chase" && this.rng() < 0.5) pick = this.rng.pick(ways);
+    else {
+      const [tx, ty] = this.target(e);
+      pick = ways.sort((a, b) => this.toward(e, a, tx, ty) - this.toward(e, b, tx, ty))[0];
+    }
+    e.dir = pick; e.x += MAZE_DIRS[pick][0]; e.y += MAZE_DIRS[pick][1];
+  }
+  toward(e, d, tx, ty) { const x = e.x + MAZE_DIRS[d][0], y = e.y + MAZE_DIRS[d][1]; return (x - tx) * (x - tx) + (y - ty) * (y - ty); }
+  far(e, d) { const x = e.x + MAZE_DIRS[d][0], y = e.y + MAZE_DIRS[d][1]; return (x - this.kip.x) * (x - this.kip.x) + (y - this.kip.y) * (y - this.kip.y); }
+  checkMeet() {
+    for (const e of this.beetles) {
+      if (e.mode === "nest" || e.mode === "home") continue;
+      if (e.x !== this.kip.x || e.y !== this.kip.y) continue;
+      if (e.mode === "sleepy") {
+        const pts = 200 * Math.pow(2, this.shooed++);
+        this.score += pts; e.mode = "home";
+        this.snd("maze_shoo", this.pan(e.x));
+        this.say(e.name + " shooed home! " + pts + " points.", false);
+      } else { this.caught(e); return; }
+    }
+  }
+  caught(e) {
+    this.lives--;
+    this.snd("maze_caught");
+    this.say(e.name + " caught you! " + (this.lives > 0 ? plural(this.lives, "life", "lives") + " left." : "No lives left."), true);
+    this.caughtT = 2;
+  }
+  afterCaught() {
+    if (this.lives <= 0) { this.over = true; this.snd("gameover"); this.say("Game over. Score " + this.score + ".", true); return; }
+    this.resetPositions();
+    this.snd("respawn");
+  }
+  cues(dt) {
+    this.ate -= dt;
+    this.chirpT -= dt; this.nearT -= dt;
+    if (this.chirpT <= 0) {
+      this.chirpT = 0.9;
+      const d = this.dist(this.kip.x, this.kip.y, true);
+      for (const e of this.beetles) {
+        if (e.mode === "nest" || e.mode === "home") continue;
+        const n = d.get(e.x + "," + e.y);
+        if (n === undefined || n > 9) continue;
+        if (e.mode !== "sleepy" && n <= 3 && this.nearT <= 0) { this.nearT = 0.8; this.snd("maze_near", this.pan(e.x), 1); }
+        this.snd(e.mode === "sleepy" ? "maze_snore" : "maze_chirp_" + e.i, this.pan(e.x), Math.max(0.2, 1 - n * 0.09));
+      }
+    }
+    if (this.beacon) {
+      this.beaconT -= dt;
+      if (this.beaconT <= 0) {
+        this.beaconT = 2.5;
+        if (this.ate <= 0) {
+          const b = this.nearestBerry();
+          if (b) this.snd("maze_beacon_" + b.first, b.first === "left" ? -0.8 : b.first === "right" ? 0.8 : 0, 0.5);
+        }
+      }
+    }
+  }
+  clearMaze() {
+    this.score += 500;
+    this.snd("zone_clear");
+    this.say(this.M.name + " cleared! 500 bonus points. Score " + this.score + ".", true);
+    this.mazeN++;
+    if (this.mazeN >= MAZES.length) {
+      this.mazeN = 0; this.loop++;
+      if (!this.opts.endless) { this.over = true; this.won = true; this.snd("win"); this.say("Kip ate every glowberry in all three gardens! You win with " + this.score + " points!", true); return; }
+    }
+    this.loadMaze(false);
+    this.started = 3;
+  }
+};
+
 var GAMES = [
   { id: "keep", name: "Lantern Keep", kind: "Adventure", make: o => new KeepGame(o),
     desc: "Explore a valley and three dungeons, find keys and bombs, and beat the bosses to win back three crystals.",
@@ -1228,9 +1533,12 @@ var GAMES = [
     keys: "Left and Right: walk. Up and Down: climb a ladder. Space: jump. L: where am I. S: lives and score." },
   { id: "comet", name: "Comet Run", kind: "Speed game", make: o => new CometGame(o),
     desc: "Race down a three-lane sky track: jump spikes, duck bars, dodge walls, and gather sparks.",
-    keys: "Left and Right: change lanes. Up or Space: jump. Down: duck. L: what is coming. S: lives and score." }
+    keys: "Left and Right: change lanes. Up or Space: jump. Down: duck. L: what is coming. S: lives and score." },
+  { id: "maze", name: "Moonberry Maze", kind: "Maze chase", make: o => new MazeGame(o),
+    desc: "Kip the hamster eats glowberries in garden mazes while four night beetles hunt him. Sunseeds make the beetles sleepy.",
+    keys: "Arrow keys: choose your way. Space: stop. W: the open ways. L: berries and beetles. S: lives and score." }
 ];
 
 // Node.js tests load this file with require().
 if (typeof module !== "undefined" && module.exports)
-  module.exports = { makeRng, KeepGame, PartyGame, PeakGame, CometGame, GAMES, KEEP_AREAS, PEAK_LEVELS, COMET_ZONES, PARTY_BOARD };
+  module.exports = { makeRng, KeepGame, PartyGame, PeakGame, CometGame, MazeGame, MAZES, MAZE_DIRS_FOR_TEST: MAZE_DIRS, GAMES, KEEP_AREAS, PEAK_LEVELS, COMET_ZONES, PARTY_BOARD };

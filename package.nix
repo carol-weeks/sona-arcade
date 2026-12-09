@@ -4,7 +4,7 @@
 
 stdenv.mkDerivation {
   pname = "sona-arcade-quest";
-  version = "1.1.0";
+  version = "1.2.0";
   src = lib.cleanSource ./.;
 
   nativeBuildInputs = [ wrapGAppsHook3 gobject-introspection makeWrapper ];

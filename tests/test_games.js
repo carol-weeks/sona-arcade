@@ -184,6 +184,45 @@ let cometWins = 0;
 for (let s = 1; s <= 20; s++) { const g = cometBot(s, ["Easy", "Normal", "Hard"][s % 3]); if (g.won) cometWins++; else fail("Comet bot lost seed " + s + " zone " + g.zoneN + " lives " + g.lives); }
 console.log("Comet Run: perfect bot won", cometWins, "of 20");
 
+// ---- Moonberry Maze: every berry can be reached, and a careful bot clears mazes.
+for (const m of G.MAZES) {
+  const rows = m.map;
+  if (rows.some(r => r.length !== rows[0].length)) fail("maze row sizes " + m.name);
+  const g = new G.MazeGame({ seed: 1 }); g.grid = rows.map(r => r.split("")); g.H = rows.length; g.W = rows[0].length;
+  const k = rows.findIndex(r => r.includes("K")), home = [rows[k].indexOf("K"), k];
+  const d = g.dist(home[0], home[1], false);
+  rows.forEach((r, y) => [...r].forEach((t, x) => { if ((t === "." || t === "o") && !d.has(x + "," + y)) fail("berry out of reach " + m.name + " " + x + "," + y); }));
+  const gate = rows.findIndex(r => r.includes("-"));
+  if (gate < 0) fail("no gate " + m.name);
+}
+function mazeBot(seed, difficulty) {
+  const g = new G.MazeGame({ seed, difficulty });
+  let t = 0;
+  while (!g.over && t < 900) {
+    t += 0.03; g.tick(0.03); drain(g);
+    if (g.started > 0 || g.caughtT > 0) continue;
+    // Choose the step that leads to the nearest berry while staying away from awake beetles.
+    const danger = g.beetles.filter(e => e.mode === "chase");
+    let best = null, bestScore = -1e9;
+    for (const dir of g.ways(g.kip.x, g.kip.y)) {
+      const nx = g.kip.x + G.MAZE_DIRS_FOR_TEST[dir][0], ny = g.kip.y + G.MAZE_DIRS_FOR_TEST[dir][1];
+      const dd = g.dist(nx, ny, false);
+      let near = 99; for (const e of danger) { const n = dd.get(e.x + "," + e.y); if (n !== undefined) near = Math.min(near, n); }
+      let berry = 99; for (const [key, n] of dd) { const [x, y] = key.split(",").map(Number); const c = g.grid[y][x]; if (c === "." || c === "o") { berry = Math.min(berry, n); } }
+      const sleepyNear = g.beetles.filter(e => e.mode === "sleepy").map(e => dd.get(e.x + "," + e.y) ?? 99);
+      const score = (near < 3 ? -1000 + near * 100 : 0) - berry + (sleepyNear.length ? -Math.min(...sleepyNear) * 0.5 : 0);
+      if (score > bestScore) { bestScore = score; best = dir; }
+    }
+    if (best) { g.kip.want = best; if (!g.kip.dir) g.press(best); }
+    drain(g);
+  }
+  return g;
+}
+let mazeCleared = 0, mazeWins = 0;
+for (let s = 1; s <= 15; s++) { const g = mazeBot(s, ["Easy", "Normal", "Hard"][s % 3]); mazeCleared += g.mazeN + g.loop * 3; if (g.won) mazeWins++; }
+console.log("Moonberry Maze: 15 games, mazes cleared", mazeCleared, "wins", mazeWins);
+if (mazeCleared < 8) fail("Moonberry Maze looks too hard or broken");
+
 // Random button pressing never breaks a game.
 for (const info of G.GAMES) for (let s = 1; s <= 5; s++) {
   const g = info.make({ seed: s, humans: 2 }), rng = G.makeRng(s), acts = ["up", "down", "left", "right", "act", "alt", "look", "status", "around", "yes", "no", "d3", "enter", "wait"];
