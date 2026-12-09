@@ -1,16 +1,16 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
 Unicode true
 !include "MUI2.nsh"
-Name "Sona Arcade Quest"
+Name "Sona Arcade"
 OutFile "${OUT}"
-InstallDir "$LOCALAPPDATA\Programs\Sona Arcade Quest"
+InstallDir "$LOCALAPPDATA\Programs\Sona Arcade"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-!define UKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SonaArcadeQuest"
+!define UKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SonaArcade"
 !define MUI_ICON "${SRC}/resources/app/icon.ico"
-!insertmacro MUI_PAGE_LICENSE "${SRC}/LICENSE-SONA-ARCADE-QUEST.txt"
+!insertmacro MUI_PAGE_LICENSE "${SRC}/LICENSE-SONA-ARCADE.txt"
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\SonaArcadeQuest.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\SonaArcade.exe"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -19,15 +19,15 @@ Section
   SetOutPath "$INSTDIR"
   File /r "${SRC}/*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Sona Arcade Quest.lnk" "$INSTDIR\SonaArcadeQuest.exe" "" "$INSTDIR\resources\app\icon.ico"
-  CreateShortcut "$DESKTOP\Sona Arcade Quest.lnk" "$INSTDIR\SonaArcadeQuest.exe" "" "$INSTDIR\resources\app\icon.ico"
-  WriteRegStr HKCU "${UKEY}" "DisplayName" "Sona Arcade Quest"
+  CreateShortcut "$SMPROGRAMS\Sona Arcade.lnk" "$INSTDIR\SonaArcade.exe" "" "$INSTDIR\resources\app\icon.ico"
+  CreateShortcut "$DESKTOP\Sona Arcade.lnk" "$INSTDIR\SonaArcade.exe" "" "$INSTDIR\resources\app\icon.ico"
+  WriteRegStr HKCU "${UKEY}" "DisplayName" "Sona Arcade"
   WriteRegStr HKCU "${UKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"
-  Delete "$SMPROGRAMS\Sona Arcade Quest.lnk"
-  Delete "$DESKTOP\Sona Arcade Quest.lnk"
-  RMDir /r "$LOCALAPPDATA\Programs\Sona Arcade Quest"
+  Delete "$SMPROGRAMS\Sona Arcade.lnk"
+  Delete "$DESKTOP\Sona Arcade.lnk"
+  RMDir /r "$LOCALAPPDATA\Programs\Sona Arcade"
   DeleteRegKey HKCU "${UKEY}"
 SectionEnd

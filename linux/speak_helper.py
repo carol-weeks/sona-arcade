@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Sona Arcade Quest: speaks for the Linux app, with the voice chosen for all
+# Sona Arcade: speaks for the Linux app, with the voice chosen for all
 # your apps (app_voices.py: Speech Dispatcher, or eSpeak NG).
 # It reads lines on standard input:
 #   SAY <rate> <0 or 1 for urgent> <text>    speak (urgent stops what is being said)

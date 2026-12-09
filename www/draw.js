@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sona Arcade Quest: pictures of the four games. Copyright (C) 2026 carol.
+// Sona Arcade: pictures of the four games. Copyright (C) 2026 carol.
 // Drawing goes through a small "pen" so the same code draws with Cairo on
 // Linux and with a canvas on phones and Windows. All characters are original.
 "use strict";

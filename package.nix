@@ -3,8 +3,8 @@
 , gsettings-desktop-schemas, python3, espeak-ng, procps, makeWrapper }:
 
 stdenv.mkDerivation {
-  pname = "sona-arcade-quest";
-  version = "1.2.0";
+  pname = "sona-arcade";
+  version = "1.2.1";
   src = lib.cleanSource ./.;
 
   nativeBuildInputs = [ wrapGAppsHook3 gobject-introspection makeWrapper ];
@@ -16,17 +16,17 @@ stdenv.mkDerivation {
   dontBuild = true;
   installPhase = ''
     runHook preInstall
-    d=$out/share/sona-arcade-quest
+    d=$out/share/sona-arcade
     mkdir -p $d/www $d/linux $out/bin
     cp www/games.js www/sounds.js www/draw.js $d/www/
     cp linux/main.js linux/speak_helper.py linux/app_voices.py $d/linux/
-    cat > $out/bin/sona-arcade-quest <<SH
+    cat > $out/bin/sona-arcade <<SH
     #!${stdenv.shell}
     exec ${gjs}/bin/gjs $d/linux/main.js "\$@"
     SH
-    chmod +x $out/bin/sona-arcade-quest
-    install -Dm644 data/org.sona.ArcadeQuest.desktop $out/share/applications/org.sona.ArcadeQuest.desktop
-    install -Dm644 data/org.sona.ArcadeQuest.svg $out/share/icons/hicolor/scalable/apps/org.sona.ArcadeQuest.svg
+    chmod +x $out/bin/sona-arcade
+    install -Dm644 data/org.sona.Arcade.desktop $out/share/applications/org.sona.Arcade.desktop
+    install -Dm644 data/org.sona.Arcade.svg $out/share/icons/hicolor/scalable/apps/org.sona.Arcade.svg
     runHook postInstall
   '';
   preFixup = ''
@@ -36,7 +36,7 @@ stdenv.mkDerivation {
   meta = {
     description = "Four original arcade games for blind and sighted players";
     license = lib.licenses.gpl3Plus;
-    mainProgram = "sona-arcade-quest";
+    mainProgram = "sona-arcade";
     platforms = lib.platforms.linux;
   };
 }

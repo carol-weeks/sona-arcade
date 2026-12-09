@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sona Arcade Quest: every sound effect and every tune, made from simple waves.
+// Sona Arcade: every sound effect and every tune, made from simple waves.
 // No recordings: the music was written for this app. Copyright (C) 2026 carol.
 // makeSound(name) and makeMusic(name) give a Float32Array of samples, mono,
 // at SOUND_RATE. The Linux app saves them as WAV files; the web app plays them

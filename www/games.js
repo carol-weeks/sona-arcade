@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sona Arcade Quest: the rules of the four games. Copyright (C) 2026 carol.
+// Sona Arcade: the rules of the four games. Copyright (C) 2026 carol.
 // This file has no screen code. The Linux app (GTK 3, GJS) and the phone and
 // Windows app (web) both use it, so the games work the same everywhere.
 // Every game gives out "events": sounds to play ({s, pan, vol}) and words to

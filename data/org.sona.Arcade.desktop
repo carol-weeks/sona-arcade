@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Sona Arcade Quest
+Name=Sona Arcade
 Comment=Four original games for blind and sighted players: adventure, party, climbing and speed
-Exec=sona-arcade-quest
-Icon=org.sona.ArcadeQuest
+Exec=sona-arcade
+Icon=org.sona.Arcade
 Categories=Game;ArcadeGame;
 Terminal=false

@@ -1,4 +1,4 @@
-# Sona Arcade Quest
+# Sona Arcade
 
 Five original games in one app, made for blind and sighted players. For Linux (NixOS,
 GTK 3), Android and Windows.
@@ -33,9 +33,9 @@ app. The music and sound effects are made by the app itself from simple waves.
 
 ## Run it
 
-* Linux (NixOS): `nix-build` then `result/bin/sona-arcade-quest`.
-* Android: install `SonaArcadeQuest.apk` from the releases page.
-* Windows: unzip `SonaArcadeQuest-Windows.zip` and run `SonaArcadeQuest.exe`.
+* Linux (NixOS): `nix-build` then `result/bin/sona-arcade`.
+* Android: install `SonaArcade.apk` from the releases page.
+* Windows: unzip `SonaArcade-Windows.zip` and run `SonaArcade.exe`.
 
 ## Build and test
 
@@ -50,6 +50,6 @@ app. The music and sound effects are made by the app itself from simple waves.
 
 ## License
 
-Sona Arcade Quest is free software: you can redistribute it and/or modify it under the
+Sona Arcade is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License, version 3 or (at your option) any later version.
 See [LICENSE](LICENSE).

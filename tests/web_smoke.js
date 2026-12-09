@@ -25,7 +25,7 @@ app.whenReady().then(async () => {
         go("Look"); await tick(500);
         go("Pause"); ok(document.title.startsWith("Paused") || document.querySelector("h1").textContent === "Paused", "paused"); go("Resume"); await tick(200);
         go("Pause"); go("Quit to the menu");
-        ok(document.title.startsWith("Sona Arcade Quest"), "back at menu");
+        ok(document.title.startsWith("Sona Arcade"), "back at menu");
       }
       go("Settings"); document.querySelectorAll("input[type=checkbox]")[4].click(); go("Back");
       go("How to play"); ok(document.body.textContent.includes("LANTERN KEEP"), "help"); go("Back");

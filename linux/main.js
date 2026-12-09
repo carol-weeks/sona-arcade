@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sona Arcade Quest for Linux: GTK 3, run with GJS. Copyright (C) 2026 carol.
+// Sona Arcade for Linux: GTK 3, run with GJS. Copyright (C) 2026 carol.
 // Four original games for blind and sighted players. The rules, sounds and
 // pictures are shared with the phone and Windows app (in ../www).
 imports.gi.versions.Gtk = "3.0";
@@ -11,9 +11,9 @@ const System = imports.system;
 let Gst = null;
 try { imports.gi.versions.Gst = "1.0"; Gst = imports.gi.Gst; Gst.init(null); } catch (e) { Gst = null; }
 
-const VERSION = "1.2.0";
-const APP_ID = "org.sona.ArcadeQuest";
-const NAME = "Sona Arcade Quest";
+const VERSION = "1.2.1";
+const APP_ID = "org.sona.Arcade";
+const NAME = "Sona Arcade";
 const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
 const WWW = GLib.getenv("SONA_ARCADE_WWW") || GLib.build_filenamev([HERE, "..", "www"]);
 
@@ -26,7 +26,7 @@ const NS = (0, eval)(["games.js", "sounds.js", "draw.js"].map(f => readText(GLib
   "\n;({ GAMES, DIFFICULTY, SOUND_NAMES, MUSIC_NAMES, SOUND_GUIDE, makeSound, makeMusic, wavBytes, drawGame })");
 
 // ---- Settings ------------------------------------------------------------------
-const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "sona-arcade-quest"]);
+const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "sona-arcade"]);
 const CONFIG = GLib.build_filenamev([CONFIG_DIR, "settings.json"]);
 const DEFAULTS = { speech: true, speakMenus: null, sounds: true, music: true, musicVolume: 35, contrast: false, large: false,
   rate: 175, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} };
@@ -74,7 +74,7 @@ class Audio {
   constructor(settings) {
     this.settings = settings;
     this.playing = new Set();
-    this.dir = GLib.build_filenamev([GLib.get_user_cache_dir(), "sona-arcade-quest", "sounds-" + VERSION]);
+    this.dir = GLib.build_filenamev([GLib.get_user_cache_dir(), "sona-arcade", "sounds-" + VERSION]);
     this.ok = Gst !== null && Gst.ElementFactory.find("playbin") !== null;
     this.pan = this.ok && Gst.ElementFactory.find("audiopanorama") !== null;
     this.musicBin = null; this.song = null;
@@ -218,7 +218,7 @@ walk into a snoring beetle to shoo it home for points.
 Each game has "Learn the sounds" on its page, to hear every sound with its
 meaning, and three difficulties: Easy, Normal and Hard.
 
-Sona Arcade Quest is free software under the GNU General Public License,
+Sona Arcade is free software under the GNU General Public License,
 version 3 or later. All characters, places and music are original.`;
 
 // ---- The window ----------------------------------------------------------------------

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sona Arcade Quest for phones (Android) and Windows. Copyright (C) 2026 carol.
+// Sona Arcade for phones (Android) and Windows. Copyright (C) 2026 carol.
 // The games, sounds and pictures are the same files the Linux app uses.
 "use strict";
-const NAME = "Sona Arcade Quest";
+const NAME = "Sona Arcade";
 const $ = id => document.getElementById(id);
 const native = window.AppNative || null;
 const store = {
@@ -254,7 +254,7 @@ COMET RUN, a speed game. You are Skye the swift. Race through three zones on a t
 
 MOONBERRY MAZE, a maze chase. You are Kip the hamster. Eat every glowberry in three garden mazes while four night beetles hunt you: Snip, Clatter, Bumble and Whirr. Arrow keys choose your way, and Kip keeps going until a hedge stops him. Space stops. W tells the open ways. Each beetle chirps from its side, and a buzz means one is very close. Soft ticks at a crossing tell the open ways. A sunseed makes the beetles sleepy: walk into a snoring beetle to shoo it home.
 
-Each game has "Learn the sounds" on its page. Sona Arcade Quest is free software under the GNU General Public License, version 3 or later. All characters, places and music are original.`;
+Each game has "Learn the sounds" on its page. Sona Arcade is free software under the GNU General Public License, version 3 or later. All characters, places and music are original.`;
 
 applyLooks();
 menu();
