@@ -11,21 +11,26 @@ const store = {
 };
 const readerOn = () => !!(native && native.isScreenReaderOn && native.isScreenReaderOn());
 const S = Object.assign({ speech: true, sounds: true, music: true, musicVolume: 35, rate: 1, contrast: false, big: false,
-  difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} }, store.get("settings", {}));
+  voices: true, ambient: true, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} }, store.get("settings", {}));
 const save = () => store.set("settings", S);
 
 // ---- Speech: the device's voice for game messages; the status line for screen readers.
 let flip = false, lastText = "";
-function say(text, urgent) {
+function say(text, urgent, who) {
   if (!text) return;
   lastText = text;
   flip = !flip;
   $("status").textContent = text + (flip ? "" : " ");
   if (!S.speech) return;
-  if (native && native.speak) native.speak(text, S.rate, !!urgent);
+  // A character speaks in its own voice, after its own little call.
+  const c = who && S.voices ? CHARACTERS[who] : null;
+  if (c) play(c.call, 0, 0.6);
+  const rate = S.rate * (c ? c.rate : 1), pitch = Math.max(0.3, Math.min(2, 1 + (c ? c.pitch : 0) / 100));
+  if (native && native.speakAs) native.speakAs(text, rate, pitch, "", !!urgent);
+  else if (native && native.speak) native.speak(text, rate, !!urgent);
   else if (window.speechSynthesis) {
     if (urgent) speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.rate = S.rate; speechSynthesis.speak(u);
+    const u = new SpeechSynthesisUtterance(text); u.rate = rate; u.pitch = pitch; speechSynthesis.speak(u);
   }
 }
 function hush() { if (native && native.stop) native.stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); }
@@ -132,6 +137,8 @@ function settings() {
   page("Settings", [
     check("Speak game messages with the device's voice", "speech", () => { if (!S.speech) hush(); }),
     check("Sound effects", "sounds"),
+    check("Character voices: each character speaks in its own voice", "voices"),
+    check("Background sounds: birds, wind, drips and crickets", "ambient"),
     check("Music", "music", () => { const s = song; stopMusic(); song = null; music(s); }),
     el("label", { className: "field" }, "Music volume", vol),
     select("Speech speed", [[0.8, "Slow"], [1, "Normal"], [1.3, "Fast"], [1.7, "Very fast"]], S.rate, v => { S.rate = Number(v); save(); say("Speech speed changed.", true); }),
@@ -147,7 +154,7 @@ let game = null, info = null, canvas = null, raf = 0, lastT = 0, paused = false,
 function stopGame() { if (raf) cancelAnimationFrame(raf); raf = 0; game = null; if (native && native.keepAwake) native.keepAwake(false); }
 function start(which) {
   info = which;
-  const g = info.make({ seed: Date.now() % 1000000, difficulty: S.difficulty, humans: S.humans, rounds: S.rounds, easyAim: S.easyAim, beacon: S.beacon });
+  const g = info.make({ seed: Date.now() % 1000000, difficulty: S.difficulty, humans: S.humans, rounds: S.rounds, easyAim: S.easyAim, beacon: S.beacon, ambient: S.ambient });
   canvas = el("canvas", { role: "img", "aria-label": info.name + " game screen" });
   const pad = el("div", { className: "pad" });
   const btn = (t, a) => pad.append(button(t, () => act(a)));
@@ -164,6 +171,7 @@ function start(which) {
   game = g; paused = false; overShown = false;
   if (native && native.keepAwake) native.keepAwake(true);
   music(info.id);
+  game.song = info.id;
   say(game.intro(), true);
   flush();
   lastT = performance.now();
@@ -171,7 +179,7 @@ function start(which) {
 }
 function flush() {
   if (!game) return;
-  for (const e of game.take()) { if (e.s) play(e.s, e.pan, e.vol); if (e.say) say(e.say, e.urgent); }
+  for (const e of game.take()) { if (e.s) play(e.s, e.pan, e.vol); if (e.say) say(e.say, e.urgent, e.who); if (e.music) music(e.music); }
 }
 function canvasPen(c) {
   const col = a => "rgb(" + a.map(v => Math.round(v * 255)).join(",") + ")";
@@ -253,6 +261,8 @@ BOULDER PEAK, a climbing game. You are Tuck the pika. Climb five ledges to Dot t
 COMET RUN, a speed game. You are Skye the swift. Race through three zones on a three-lane track. Left and Right change lanes. Up or Space jumps over spikes. Down ducks under low bars. Change lanes to miss a wall. Every thing makes its own sound from its lane before you reach it. Sparks guard you from one hit.
 
 MOONBERRY MAZE, a maze chase. You are Kip the hamster. Eat every glowberry in three garden mazes while four night beetles hunt you: Snip, Clatter, Bumble and Whirr. Arrow keys choose your way, and Kip keeps going until a hedge stops him. Space stops. W tells the open ways. Each beetle chirps from its side, and a buzz means one is very close. Soft ticks at a crossing tell the open ways. A sunseed makes the beetles sleepy: walk into a snoring beetle to shoo it home.
+
+VOICES AND MUSIC. Each character speaks in its own voice, with its own little sound first. The music changes for dungeons, boss fights, sound games and sleepy beetles, and quiet background sounds tell you where you are. Settings can turn the character voices, the music and the background sounds on or off.
 
 Each game has "Learn the sounds" on its page. Sona Arcade is free software under the GNU General Public License, version 3 or later. All characters, places and music are original.`;
 

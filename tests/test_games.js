@@ -6,7 +6,8 @@ const G = require("../www/games.js");
 let SOUNDS = null;
 try { SOUNDS = require("../www/sounds.js"); } catch (e) { /* sounds tested once written */ }
 const used = new Set();
-function drain(g) { for (const e of g.take()) { if (e.s) used.add(e.s); if (e.say !== undefined && typeof e.say !== "string") throw new Error("bad say"); } }
+const songs = new Set(), speakers = new Set();
+function drain(g) { for (const e of g.take()) { if (e.s) used.add(e.s); if (e.music) songs.add(e.music); if (e.who) speakers.add(e.who); if (e.say !== undefined && typeof e.say !== "string") throw new Error("bad say"); } }
 const fail = m => { console.log("FAIL", m); process.exitCode = 1; };
 
 // ---- Lantern Keep: maps line up, and a bot can win.
@@ -112,7 +113,7 @@ function partyBot(seed, humans, rounds) {
   while (!g.over && t < 4000) {
     t += 0.1;
     g.tick(0.1);
-    const ev = g.take(); ev.forEach(e => e.s && used.add(e.s));
+    const ev = g.take(); ev.forEach(e => { if (e.s) used.add(e.s); if (e.music) songs.add(e.music); if (e.who) speakers.add(e.who); });
     if (ev.some(e => e.s === "bell")) bell = true;
     const m = g.mini;
     if (m) {
@@ -125,7 +126,7 @@ function partyBot(seed, humans, rounds) {
       }
     } else if (g.prompt && g.p.human) g.press(seed % 2 ? "yes" : "no");
     else if (g.phase === "roll" && g.p.human) g.press("act");
-    g.take().forEach(e => e.s && used.add(e.s));
+    g.take().forEach(e => { if (e.s) used.add(e.s); if (e.music) songs.add(e.music); if (e.who) speakers.add(e.who); });
     if (g.players.some(p => p.coins < 0)) fail("negative coins");
   }
   if (!g.over) fail("party did not end, seed " + seed);
@@ -141,7 +142,7 @@ function peakBot(seed, difficulty) {
   let t = 0, cool = 0;
   while (!g.over && t < 1500) {
     t += 0.05; g.tick(0.05);
-    const ev = g.take(); ev.forEach(e => e.s && used.add(e.s));
+    const ev = g.take(); ev.forEach(e => { if (e.s) used.add(e.s); if (e.music) songs.add(e.music); if (e.who) speakers.add(e.who); });
     if (ev.some(e => e.s === "jump_now") && g.air <= 0) { g.press("act"); drain(g); continue; }
     if ((cool -= 0.05) > 0 || g.air > 0 || g.dying > 0) continue;
     cool = 0.15;
@@ -236,4 +237,12 @@ if (SOUNDS) {
   if (missing.length) fail("sounds not made: " + missing.join(", "));
   else console.log("All", used.size, "sounds used by the games are made");
 }
+if (SOUNDS) {
+  const noSong = [...songs].filter(n => !SOUNDS.MUSIC_NAMES.includes(n));
+  if (noSong.length) fail("tunes not made: " + noSong.join(", ")); else console.log("All", songs.size, "tunes the games ask for are made");
+}
+const noVoice = [...speakers].filter(w => !G.CHARACTERS[w]);
+if (noVoice.length) fail("characters without a voice: " + noVoice.join(", "));
+const silent = Object.keys(G.CHARACTERS).filter(w => !speakers.has(w));
+console.log(speakers.size, "characters spoke" + (silent.length ? "; never heard in these runs: " + silent.join(", ") : ""));
 console.log(process.exitCode ? "SOME TESTS FAILED" : "ALL GAME TESTS PASSED");

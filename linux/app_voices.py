@@ -94,11 +94,11 @@ def _chunks(text, size=600):
     return out + [cur] if cur else out
 
 
-def _espeak(text, rate, lang):
+def _espeak(text, rate, lang, pitch=0):
     exe = shutil.which("espeak-ng") or shutil.which("espeak")
     if not exe:
         return None
-    p = subprocess.Popen([exe, "-s", str(int(rate)), "-v", lang, "--stdin"], stdin=subprocess.PIPE,
+    p = subprocess.Popen([exe, "-s", str(int(rate)), "-p", str(max(0, min(99, 50 + int(pitch) // 2))), "-v", lang, "--stdin"], stdin=subprocess.PIPE,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def feed():
@@ -114,8 +114,9 @@ def _espeak(text, rate, lang):
 class Speech:
     """One spoken message. poll() and terminate() work like subprocess.Popen."""
 
-    def __init__(self, text, rate, lang, voice):
+    def __init__(self, text, rate, lang, voice, pitch=0):
         self.text, self.rate, self.lang, self.voice = text, rate, lang, voice
+        self.pitch = max(-100, min(100, int(pitch)))
         self.stopped = False
         self.finished = threading.Event()
         self.lock = threading.Lock()
@@ -153,7 +154,7 @@ class Speech:
                 pass  # say whatever is left with eSpeak
             with self.lock:
                 if left and not self.stopped:
-                    self.proc = _espeak("\n".join(left), self.rate, self.lang)
+                    self.proc = _espeak("\n".join(left), self.rate, self.lang, self.pitch)
             if self.proc:
                 self.proc.wait()
         except OSError:
@@ -174,6 +175,11 @@ class Speech:
             base = int(rows[0]) if rows and rows[0].lstrip("-").isdigit() else 0
             rate = max(-100, min(100, int(base + (self.rate - 175) * 0.5)))
             conn.command(f"SET SELF RATE {rate}")
+            if self.pitch:
+                # Each character's own pitch, on top of the computer's normal pitch.
+                rows = conn.command("GET PITCH")
+                base = int(rows[0]) if rows and rows[0].lstrip("-").isdigit() else 0
+                conn.command(f"SET SELF PITCH {max(-100, min(100, base + self.pitch))}")
             conn.command("SET SELF PRIORITY MESSAGE")
             conn.command("SET SELF NOTIFICATION END ON")
             conn.command("SET SELF NOTIFICATION CANCEL ON")
@@ -214,9 +220,9 @@ class Speech:
         return True
 
 
-def start(text, rate=175, lang="en-us", voice=None):
-    """Start speaking. Returns a Speech object."""
-    return Speech(str(text), rate, lang, voice or get_voice())
+def start(text, rate=175, lang="en-us", voice=None, pitch=0):
+    """Start speaking. Returns a Speech object. pitch: -100 (deep) to 100 (high)."""
+    return Speech(str(text), rate, lang, voice or get_voice(), pitch)
 
 
 def stop_all():

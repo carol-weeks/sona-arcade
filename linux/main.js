@@ -11,7 +11,7 @@ const System = imports.system;
 let Gst = null;
 try { imports.gi.versions.Gst = "1.0"; Gst = imports.gi.Gst; Gst.init(null); } catch (e) { Gst = null; }
 
-const VERSION = "1.2.1";
+const VERSION = "1.3.0";
 const APP_ID = "org.sona.Arcade";
 const NAME = "Sona Arcade";
 const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
@@ -23,13 +23,13 @@ function readText(path) {
 }
 // The shared game code: one scope for all three files.
 const NS = (0, eval)(["games.js", "sounds.js", "draw.js"].map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
-  "\n;({ GAMES, DIFFICULTY, SOUND_NAMES, MUSIC_NAMES, SOUND_GUIDE, makeSound, makeMusic, wavBytes, drawGame })");
+  "\n;({ CHARACTERS, GAMES, DIFFICULTY, SOUND_NAMES, MUSIC_NAMES, SOUND_GUIDE, makeSound, makeMusic, wavBytes, drawGame })");
 
 // ---- Settings ------------------------------------------------------------------
 const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "sona-arcade"]);
 const CONFIG = GLib.build_filenamev([CONFIG_DIR, "settings.json"]);
 const DEFAULTS = { speech: true, speakMenus: null, sounds: true, music: true, musicVolume: 35, contrast: false, large: false,
-  rate: 175, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} };
+  rate: 175, voices: true, ambient: true, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} };
 function screenReaderRunning() {
   try {
     const [, out] = GLib.spawn_command_line_sync("pgrep -f -i -c /linda-|orca");
@@ -61,9 +61,9 @@ class Speaker {
     if (!this.pipe) return;
     try { this.pipe.write_all(new TextEncoder().encode(line + "\n"), null); } catch (e) { this.pipe = null; }
   }
-  say(text, urgent, rate) {
+  say(text, urgent, rate, pitch) {
     this.last = text;
-    this.send("SAY " + (rate || 175) + " " + (urgent ? 1 : 0) + " " + String(text).replace(/\s+/g, " "));
+    this.send("SAY " + Math.round(rate || 175) + " " + (urgent ? 1 : 0) + " " + Math.round(pitch || 0) + " " + String(text).replace(/\s+/g, " "));
   }
   stop() { this.send("STOP"); }
   close() { this.stop(); if (this.proc) this.proc.force_exit(); }
@@ -215,6 +215,15 @@ a high tick for up and a low tick for down. When you stop eating for a while,
 a double ping points to the nearest berry. A sunseed makes the beetles sleepy:
 walk into a snoring beetle to shoo it home for points.
 
+VOICES AND MUSIC
+Each character speaks in its own voice, with its own little sound first:
+Rowan, Old Thistle and the three bosses in Lantern Keep; Maple, Sprout, Tango
+and Willow in Starfall Party; Tuck, Dot and Rumbold in Boulder Peak; Skye in
+Comet Run; and Kip in Moonberry Maze. The music changes for dungeons, boss
+fights, sound games and sleepy beetles, and quiet background sounds tell you
+where you are. Settings can turn the character voices, the music and the
+background sounds on or off.
+
 Each game has "Learn the sounds" on its page, to hear every sound with its
 meaning, and three difficulties: Easy, Normal and Hard.
 
@@ -248,11 +257,15 @@ class Win {
     this.say("Welcome to " + NAME + ". Four games: Lantern Keep, Starfall Party, Boulder Peak and Comet Run. Use Tab or the arrow keys to choose.", true);
   }
   // -- helpers
-  say(text, urgent) {
+  say(text, urgent, who) {
     if (!text) return;
     this.lastText = text;
     if (this.status) this.status.set_text(text);
-    if (this.settings.speech) this.speaker.say(text, urgent, this.settings.rate);
+    if (!this.settings.speech) return;
+    const c = who && this.settings.voices ? NS.CHARACTERS[who] : null;
+    // A character speaks in its own voice, after its own little call.
+    if (c) { this.audio.play(c.call, 0, 0.6); this.speaker.say(text, urgent, this.settings.rate * c.rate, c.pitch); }
+    else this.speaker.say(text, urgent, this.settings.rate);
   }
   name(widget, name, desc) {
     const acc = widget.get_accessible();
@@ -374,6 +387,8 @@ class Win {
       this.check("_Speak game messages", "speech", () => { if (!s.speech) this.speaker.stop(); }),
       this.check("Speak _menu buttons as you move (turn off if your screen reader reads them)", "speakMenus"),
       this.check("Sound _effects", "sounds"),
+      this.check("_Character voices: each character speaks in its own voice", "voices"),
+      this.check("_Background sounds: birds, wind, drips and crickets", "ambient"),
       this.check("M_usic", "music", () => this.audio.refreshMusic()),
       volBox,
       this.combo("Speech _speed:", [[140, "Slow"], [175, "Normal"], [215, "Fast"], [260, "Very fast"]], s.rate, v => this.set("rate", Number(v))),
@@ -392,7 +407,7 @@ class Win {
   // -- playing
   start() {
     const info = this.info, s = this.settings;
-    this.game = info.make({ seed: Date.now() % 1000000, difficulty: s.difficulty, humans: s.humans, rounds: s.rounds, easyAim: s.easyAim, beacon: s.beacon });
+    this.game = info.make({ seed: Date.now() % 1000000, difficulty: s.difficulty, humans: s.humans, rounds: s.rounds, easyAim: s.easyAim, beacon: s.beacon, ambient: s.ambient });
     this.paused = false;
     this.area = new Gtk.DrawingArea({ can_focus: true, hexpand: true, vexpand: true });
     this.name(this.area, info.name, "Game screen. Press F1 for the keys.");
@@ -416,6 +431,7 @@ class Win {
     this.area.grab_focus();
     this.audio.music(info.id);
     this.say(this.game.intro(), true);
+    this.game.song = info.id;
     this.flush();
     this.last = GLib.get_monotonic_time();
   }
@@ -423,7 +439,8 @@ class Win {
     if (!this.game) return;
     for (const e of this.game.take()) {
       if (e.s) this.audio.play(e.s, e.pan, e.vol);
-      if (e.say) this.say(e.say, e.urgent);
+      if (e.say) this.say(e.say, e.urgent, e.who);
+      if (e.music) this.audio.music(e.music);
     }
   }
   tick() {

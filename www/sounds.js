@@ -200,6 +200,37 @@ var SOUND_DEFS = (function () {
     d["maze_open_" + dir] = () => t(f, 0.05, 0.25, "tri", 40);
     d["maze_beacon_" + dir] = () => m([[0, t(f, 0.08, 0.25, "sine", 18)], [0.1, t(f * 1.26, 0.08, 0.25, "sine", 18)]]);
   }
+  // Character calls: the little sound each one makes before speaking.
+  d.voice_rowan = () => arp([880, 1175, 988], 0.06, 0.1, 0.25, "tri", 14);
+  d.voice_thistle = () => m([[0, t(150, 0.5, 0.3, "sine", 3, 130)], [0.05, t(225, 0.45, 0.12, "sine", 3, 200)]]);
+  d.voice_bogwhistle = () => m([[0, t(90, 0.35, 0.4, "saw", 5, 70)], [0.18, t(120, 0.3, 0.35, "saw", 6, 80)], [0, nz(0.4, 0.12, 6, 20, false, 50)]]);
+  d.voice_mothqueen = () => m([[0, t(1800, 0.5, 0.15, "sine", 3, 2400)], [0, t(2700, 0.5, 0.08, "sine", 3, 3200)], [0, nz(0.5, 0.15, 0, 4, true, 51)]]);
+  d.voice_morrow = () => m([[0, t(65, 0.8, 0.5, "saw", 2, 50)], [0, nz(0.8, 0.3, 2, 40, false, 52)], [0.3, t(98, 0.5, 0.2, "square", 3, 80)]]);
+  d.voice_maple = () => m([0, 0.05, 0.1, 0.15].map((o, i) => [o, t(1100 + (i % 2) * 300, 0.04, 0.22, "square", 40)]));
+  d.voice_sprout = () => m([[0, t(220, 0.12, 0.35, "square", 12, 160)], [0.15, t(260, 0.15, 0.35, "square", 10, 180)]]);
+  d.voice_tango = () => m([[0, t(1400, 0.12, 0.3, "saw", 8, 2200)], [0.13, t(2000, 0.1, 0.25, "saw", 10, 1500)]]);
+  d.voice_willow = () => m([[0, t(520, 0.35, 0.25, "sine", 4, 480)], [0.05, t(780, 0.3, 0.1, "sine", 4, 720)]]);
+  d.voice_tuck = () => m([[0, t(2600, 0.06, 0.25, "sine", 25, 3000)], [0.09, t(2900, 0.06, 0.22, "sine", 25, 3300)]]);
+  d.voice_rumbold = () => m([[0, nz(0.7, 0.5, 2, 60, false, 53)], [0, t(55, 0.7, 0.45, "sine", 2, 45)]]);
+  d.voice_dot = () => m([[0, t(330, 0.3, 0.3, "saw", 5, 300)], [0, nz(0.3, 0.1, 6, 6, false, 54)]]);
+  d.voice_skye = () => t(3000, 0.25, 0.25, "square", 6, 2200);
+  d.voice_kip = () => arp([2093, 2637, 2349], 0.05, 0.06, 0.22, "sine", 30);
+  // Background sounds of each place: quiet, now and then.
+  d.amb_bird = () => arp([2637, 3136, 2637, 3520], 0.08, 0.07, 0.18, "sine", 25);
+  d.amb_bird2 = () => m([[0, t(1760, 0.18, 0.18, "sine", 8, 2400)], [0.25, t(2400, 0.15, 0.15, "sine", 8, 1900)]]);
+  d.amb_breeze = () => nz(1.6, 0.25, 0, 50, true, 55);
+  d.amb_drip = () => m([[0, t(1400, 0.08, 0.25, "sine", 30, 2200)], [0.08, t(900, 0.2, 0.08, "sine", 10)]]);
+  d.amb_drip2 = () => m([[0, t(1100, 0.08, 0.25, "sine", 30, 1900)], [0.1, t(700, 0.25, 0.08, "sine", 8)]]);
+  d.amb_echo = () => m([0, 0.3, 0.6].map((o, i) => [o, t(330, 0.3, 0.15 / (i + 1), "tri", 5)]));
+  d.amb_garden = () => m([[0, nz(1.2, 0.12, 0, 30, true, 56)], [0.3, arp([3136, 3520], 0.06, 0.05, 0.1, "sine", 30)]]);
+  d.amb_cheer = () => m([0, 0.05, 0.1, 0.15, 0.2].map((o, i) => [o, nz(0.9, 0.18, 3, 6, false, 60 + i)]));
+  d.amb_wind = () => m([[0, nz(2.2, 0.4, 0, 70, true, 57)], [0, t(300, 2.2, 0.05, "sine", 0.5, 420)]]);
+  d.amb_wind2 = () => nz(1.8, 0.35, 0, 40, true, 58);
+  d.amb_eagle = () => t(2200, 0.6, 0.15, "saw", 3, 1500);
+  d.amb_whoosh = () => nz(0.7, 0.35, 0, 8, true, 59);
+  d.amb_whoosh2 = () => m([[0, nz(0.9, 0.3, 0, 15, true, 61)], [0, t(400, 0.9, 0.05, "sine", 1, 900)]]);
+  d.amb_cricket = () => m([0, 0.07, 0.14, 0.4, 0.47, 0.54].map(o => [o, t(4200, 0.04, 0.12, "sine", 30)]));
+  d.amb_cricket2 = () => m([0, 0.09, 0.18].map(o => [o, t(3700, 0.05, 0.12, "sine", 30)]));
   return d;
 })();
 var SOUND_NAMES = Object.keys(SOUND_DEFS);
@@ -219,6 +250,20 @@ var MUSIC = {
     bass: "D3 . A2 . D3 . A2 . | C3 . G2 . D3 . A2 . | D3 . A2 . F3 . C3 . | G2 . D3 . G2 . D3 . | Bb2 . F3 . A2 . E3 . | C3 . G3 . C3 . G3 . | D3 . A2 . A2 . E3 . | D3 . A2 . D3 . . .", drums: "k.h.s.hh", vol: 0.45 },
   maze: { bpm: 126, lead: "A5 - . A5 G5 E5 C5 D5 | E5 - . . D5 C5 A4 - | C5 - . C5 D5 E5 G5 A5 | G5 - E5 - D5 - . . | A5 - . A5 C6 A5 G5 E5 | F5 - . F5 E5 D5 C5 - | D5 - E5 - C5 - A4 - | A4 - - - . . . .",
     bass: "A2 . E3 . A2 . E3 . | C3 . G3 . C3 . G3 . | F2 . C3 . F2 . C3 . | G2 . D3 . G2 . D3 . | A2 . E3 . A2 . E3 . | D3 . A3 . D3 . A3 . | E2 . B2 . E2 . G#2 . | A2 . E3 . A2 . . .", drums: "k.hsk.hh", vol: 0.42 },
+  keep_dungeon: { bpm: 84, lead: "E5 - - . D5 - C5 - | B4 - - - A4 - - . | C5 - - . D5 - E5 - | F5 - E5 - D5 - - - | E5 - - . G5 - F5 - | E5 - - - D5 - - . | C5 - B4 - A4 - G#4 - | A4 - - - . . . .",
+    bass: "A2 - - - E3 - - - | F2 - - - C3 - - - | D3 - - - A2 - - - | B2 - - - E2 - - - | A2 - - - C3 - - - | G2 - - - D3 - - - | F2 - - - E2 - - - | A2 - - - A2 - - -", drums: "k.......", vol: 0.42 },
+  keep_boss: { bpm: 144, lead: "A4 C5 E5 A4 C5 E5 F5 E5 | G#4 B4 E5 G#4 B4 E5 F5 E5 | A4 C5 E5 A5 G5 F5 E5 D5 | C5 B4 A4 B4 G#4 - - . | D5 F5 A5 D5 F5 A5 Bb5 A5 | E5 G#5 B5 E5 G#5 B5 C6 B5 | A5 G5 F5 E5 D5 C5 B4 G#4 | A4 - E4 - A4 - . .",
+    bass: "A2 A2 A2 A2 A2 A2 A2 A2 | E2 E2 E2 E2 E2 E2 E2 E2 | F2 F2 F2 F2 F2 F2 F2 F2 | E2 E2 E2 E2 E2 E2 E2 E2 | D2 D2 D2 D2 D2 D2 D2 D2 | E2 E2 E2 E2 E2 E2 E2 E2 | F2 F2 D2 D2 E2 E2 E2 E2 | A2 . E2 . A2 . . .", drums: "kskskkss", vol: 0.4 },
+  party_game: { bpm: 160, lead: "C6 - G5 - E5 G5 C6 - | B5 - G5 - D5 G5 B5 - | A5 - F5 - C5 F5 A5 - | G5 F5 E5 D5 C5 - . . | C6 - G5 - E5 G5 C6 - | D6 - B5 - G5 B5 D6 - | E6 D6 C6 B5 A5 G5 F5 D5 | C5 - C6 - C5 - . .",
+    bass: "C3 G3 C3 G3 C3 G3 C3 G3 | G2 D3 G2 D3 G2 D3 G2 D3 | F2 C3 F2 C3 F2 C3 F2 C3 | G2 D3 G2 D3 C3 G3 C3 . | C3 G3 C3 G3 C3 G3 C3 G3 | G2 D3 G2 D3 G2 D3 G2 D3 | A2 E3 F2 C3 G2 D3 G2 B2 | C3 . G2 . C3 . . .", drums: "khshkhsh", vol: 0.4 },
+  maze_sleepy: { bpm: 80, lead: "E5 - - - C5 - - - | D5 - - - G4 - - - | E5 - - - G5 - - - | F5 - E5 - D5 - - - | E5 - - - C5 - - - | D5 - - - B4 - - - | C5 - D5 - E5 - D5 - | C5 - - - . . . .",
+    bass: "C3 - - - - - - - | G2 - - - - - - - | A2 - - - - - - - | F2 - - - G2 - - - | C3 - - - - - - - | G2 - - - - - - - | F2 - - - G2 - - - | C3 - - - - - - -", drums: "........", vol: 0.38 },
+  comet_caves: { bpm: 156, lead: "D5 F5 A5 D6 C6 A5 F5 A5 | Bb5 - A5 - G5 - F5 - | E5 G5 A5 C6 Bb5 A5 G5 E5 | F5 - E5 - D5 - - - | D5 F5 A5 D6 C6 A5 F5 A5 | Bb5 - C6 - D6 - Bb5 - | A5 G5 F5 E5 F5 G5 A5 C6 | D6 - - - . . . .",
+    bass: "D3 D3 . D3 A2 A2 . A2 | Bb2 Bb2 . Bb2 F2 F2 . F2 | C3 C3 . C3 G2 G2 . G2 | A2 A2 . A2 D3 D3 . D3 | D3 D3 . D3 A2 A2 . A2 | G2 G2 . G2 Bb2 Bb2 . Bb2 | C3 C3 . C3 A2 A2 . A2 | D3 D3 . D3 D2 . . .", drums: "khshkhsh", vol: 0.42 },
+  comet_sky: { bpm: 168, lead: "G5 B5 D6 G6 F#6 D6 B5 D6 | E6 - D6 - C6 - B5 - | A5 C6 E6 A6 G6 E6 C6 E6 | F#6 - E6 - D6 - - - | G5 B5 D6 G6 F#6 D6 B5 D6 | E6 - F#6 - G6 - E6 - | D6 C6 B5 A5 B5 C6 D6 F#6 | G6 - - - . . . .",
+    bass: "G2 G2 . G2 D3 D3 . D3 | C3 C3 . C3 G2 G2 . G2 | A2 A2 . A2 E3 E3 . E3 | D3 D3 . D3 F#2 F#2 . F#2 | G2 G2 . G2 D3 D3 . D3 | C3 C3 . C3 E3 E3 . E3 | D3 D3 . D3 D2 D2 . D2 | G2 G2 . G2 G2 . . .", drums: "khshkhsh", vol: 0.42 },
+  victory: { bpm: 120, lead: "C5 E5 G5 C6 - - G5 - | A5 - B5 - C6 - - - | F5 A5 C6 F6 - - C6 - | D6 - E6 - F6 - - - | E6 - D6 - C6 - B5 - | A5 - B5 - C6 - G5 - | A5 B5 C6 D6 E6 - D6 - | C6 - - - - - - -",
+    bass: "C3 . G3 . C3 . G3 . | F2 . C3 . F2 . C3 . | F2 . C3 . F2 . C3 . | Bb2 . F3 . Bb2 . F3 . | C3 . G3 . A2 . E3 . | F2 . C3 . G2 . D3 . | F2 . G2 . G2 . G2 . | C3 . G2 . C3 - - -", drums: "k.h.s.h.", vol: 0.45 },
   comet: { bpm: 152, lead: "E5 G5 B5 E6 D6 B5 G5 B5 | C6 - B5 - A5 - G5 - | F#5 A5 B5 D6 C#6 B5 A5 F#5 | G5 - A5 - B5 - - - | E5 G5 B5 E6 D6 B5 G5 B5 | C6 - D6 - E6 - C6 - | B5 A5 G5 F#5 G5 A5 B5 D6 | E6 - - - . . . .",
     bass: "E3 E3 . E3 B2 B2 . B2 | C3 C3 . C3 G2 G2 . G2 | D3 D3 . D3 A2 A2 . A2 | G2 G2 . G2 B2 B2 . B2 | E3 E3 . E3 B2 B2 . B2 | A2 A2 . A2 C3 C3 . C3 | D3 D3 . D3 B2 B2 . B2 | E3 E3 . E3 E2 . . .", drums: "khshkhsh", vol: 0.45 }
 };
@@ -257,25 +302,26 @@ var makeMusic = function (name) {
 
 // "Learn the sounds": what each game's sounds mean.
 var SOUND_GUIDE = {
-  keep: [["step", "A footstep on the path. It comes from your side of the room."], ["step_grass", "A footstep in grass."], ["step_stone", "A footstep on a dungeon floor."],
+  keep: [["voice_rowan", "Rowan the red panda's voice."], ["voice_thistle", "Old Thistle the tortoise's hum."], ["voice_bogwhistle", "Bogwhistle the swamp newt."], ["voice_mothqueen", "The Ice Moth Queen."], ["voice_morrow", "Morrow the shadow dragon."],
+    ["amb_bird", "Birds in the valley."], ["amb_drip", "Water dripping in a dungeon."], ["step", "A footstep on the path. It comes from your side of the room."], ["step_grass", "A footstep in grass."], ["step_stone", "A footstep on a dungeon floor."],
     ["bump", "You bumped into a wall."], ["splash", "Water is in the way."], ["room", "You walked into a new room."], ["edge", "You are at an exit at the edge of the room."],
     ["growl_s", "A puddle blob is near. Louder means closer."], ["growl_v", "A flitter moth is near."], ["growl_g", "A thornling is near."], ["growl_boss", "The dungeon's boss is near."],
     ["swing", "Your staff swing missed."], ["hit", "Your staff hit a monster."], ["defeat", "A monster is gone."], ["ouch", "A monster hit you."],
     ["key", "You found a key."], ["unlock", "A locked door opens."], ["locked", "Locked. You need a key, or something else."], ["bomb", "A bomb goes off."], ["secret", "A secret way opened."],
     ["heart", "A heart fills up your hearts."], ["gem", "A gem, 50 points."], ["crystal", "A crystal!"]],
-  party: [["turn", "A new player's turn."], ["dice", "The dice roll."], ["hop_6", "A hop from space to space. The notes go down as you near the end of your move."],
+  party: [["voice_maple", "Maple the raccoon's chitter."], ["voice_sprout", "Sprout the frog's croak."], ["voice_tango", "Tango the parrot's squawk."], ["voice_willow", "Willow the deer's soft call."], ["amb_cheer", "The crowd cheers."], ["turn", "A new player's turn."], ["dice", "The dice roll."], ["hop_6", "A hop from space to space. The notes go down as you near the end of your move."],
     ["coins", "Coins gained."], ["lose_coins", "Coins lost."], ["lucky", "A lucky space."], ["unlucky", "An unlucky space."], ["star_here", "You reached the star."], ["star_get", "You got a star!"],
     ["minigame", "Time for a sound game."], ["bell", "Quick Draw: the bell. Press Space now!"], ["note_high", "Echo Notes: a high note. Press Up."], ["note_low", "Echo Notes: a low note. Press Down."],
     ["coin_drop", "Coin Count: one coin. Count them."], ["twinkle", "Star Catch: a star. Press the arrow for its side."], ["catch", "You caught it."], ["miss", "Missed."]],
-  peak: [["step_0", "A footstep. Higher ledges have higher footsteps."], ["ladder_up", "A ladder up is here. Press Up."], ["ladder_down", "A ladder down is here."],
+  peak: [["voice_tuck", "Tuck the pika's squeak."], ["voice_dot", "Dot the baby yak's call."], ["voice_rumbold", "Rumbold the stone giant's rumble."], ["amb_wind", "Wind on the mountain."], ["step_0", "A footstep. Higher ledges have higher footsteps."], ["ladder_up", "A ladder up is here. Press Up."], ["ladder_down", "A ladder down is here."],
     ["beacon", "The ladder beacon: the nearest ladder up is on this side. Louder means closer."], ["beacon_here", "You are standing at a ladder up."], ["climb_3", "Climbing a rung."],
     ["throw", "Rumbold the stone giant throws a boulder."], ["rumble_5", "A boulder is rolling toward you, still far."], ["rumble_2", "A boulder is close!"], ["jump_now", "Jump now! Press Space."],
     ["over", "You jumped over a boulder."], ["thud", "A boulder dropped onto your ledge."], ["tumble", "A boulder tumbles down a ladder."], ["crash", "A boulder hit you."], ["gem", "A gem, 50 points."]],
-  comet: [["run", "Skye's wingbeats."], ["swish", "You changed lanes."], ["warn_spark", "Sparks ahead. Go to their side to pick them up."], ["spark", "You picked up a spark."],
+  comet: [["voice_skye", "Skye the swift's cry."], ["amb_whoosh", "Rushing air."], ["run", "Skye's wingbeats."], ["swish", "You changed lanes."], ["warn_spark", "Sparks ahead. Go to their side to pick them up."], ["spark", "You picked up a spark."],
     ["warn_spike", "Spikes ahead in that lane."], ["now_spike", "Spikes right in front of you: jump now!"], ["warn_bar", "A low bar ahead."], ["now_bar", "Low bar in front of you: duck now!"],
     ["warn_wall", "A wall ahead in that lane."], ["now_wall", "A wall in front of you: change lanes now!"], ["warn_spring", "A spring ahead. Run onto it for a big bounce."],
     ["cleared", "You cleared the spikes."], ["lose_sparks", "Hit! You lost your sparks but kept your life."], ["crash", "Hit! You lost a life."]],
-  maze: [["maze_berry", "Kip eats a glowberry."], ["bump", "A hedge: Kip stops."], ["maze_open_left", "A tick on the left: you can go left."], ["maze_open_right", "A tick on the right: you can go right."],
+  maze: [["voice_kip", "Kip the hamster's squeak."], ["amb_cricket", "Crickets in the garden."], ["maze_berry", "Kip eats a glowberry."], ["bump", "A hedge: Kip stops."], ["maze_open_left", "A tick on the left: you can go left."], ["maze_open_right", "A tick on the right: you can go right."],
     ["maze_open_up", "A high tick: you can go up."], ["maze_open_down", "A low tick: you can go down."], ["maze_beacon_left", "The berry beacon: the nearest berry is this way. High means up, low means down."],
     ["maze_chirp_0", "Snip's chirp."], ["maze_chirp_1", "Clatter's clicks."], ["maze_chirp_2", "Bumble's buzz."], ["maze_chirp_3", "Whirr's whistle."],
     ["maze_near", "Danger! A beetle is very close, on this side."], ["maze_sunseed", "A sunseed: the beetles get sleepy."], ["maze_snore", "A sleepy beetle. Go and shoo it!"],

@@ -23,6 +23,12 @@ app. The music and sound effects are made by the app itself from simple waves.
 ## Made to be played by ear
 
 * Every game speaks: rooms and what is in them, whose turn it is, what just happened.
+* Every character has its own voice, with its own pitch and speed and a little sound
+  before it speaks: Rowan, Old Thistle and the three bosses, Maple, Sprout, Tango and
+  Willow, Tuck, Dot and Rumbold, Skye, and Kip.
+* Thirteen original tunes: the music changes for dungeons, boss fights, sound games,
+  sleepy beetles and each zone of Comet Run. Quiet background sounds (birds, drips,
+  wind, crickets) tell you where you are. Each can be turned off in Settings.
 * Sounds come from the left or right to show where things are: monsters, boulders,
   ladders, things on the track, the beetles in the maze. Louder means closer. Use headphones if you can.
 * Every game has **Learn the sounds**, to hear each sound with its meaning.
