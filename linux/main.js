@@ -1,0 +1,526 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Sona Arcade Quest for Linux: GTK 3, run with GJS. Copyright (C) 2026 carol.
+// Four original games for blind and sighted players. The rules, sounds and
+// pictures are shared with the phone and Windows app (in ../www).
+imports.gi.versions.Gtk = "3.0";
+imports.gi.versions.Gdk = "3.0";
+imports.gi.versions.Atk = "1.0";
+const { Gtk, Gdk, GLib, Gio, Atk } = imports.gi;
+const Cairo = imports.cairo;
+const System = imports.system;
+let Gst = null;
+try { imports.gi.versions.Gst = "1.0"; Gst = imports.gi.Gst; Gst.init(null); } catch (e) { Gst = null; }
+
+const VERSION = "1.0.0";
+const APP_ID = "org.sona.ArcadeQuest";
+const NAME = "Sona Arcade Quest";
+const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
+const WWW = GLib.getenv("SONA_ARCADE_WWW") || GLib.build_filenamev([HERE, "..", "www"]);
+
+function readText(path) {
+  const [, bytes] = GLib.file_get_contents(path);
+  return new TextDecoder().decode(bytes);
+}
+// The shared game code: one scope for all three files.
+const NS = (0, eval)(["games.js", "sounds.js", "draw.js"].map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
+  "\n;({ GAMES, DIFFICULTY, SOUND_NAMES, MUSIC_NAMES, SOUND_GUIDE, makeSound, makeMusic, wavBytes, drawGame })");
+
+// ---- Settings ------------------------------------------------------------------
+const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "sona-arcade-quest"]);
+const CONFIG = GLib.build_filenamev([CONFIG_DIR, "settings.json"]);
+const DEFAULTS = { speech: true, speakMenus: null, sounds: true, music: true, musicVolume: 35, contrast: false, large: false,
+  rate: 175, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} };
+function screenReaderRunning() {
+  try {
+    const [, out] = GLib.spawn_command_line_sync("pgrep -f -i -c /linda-|orca");
+    return parseInt(new TextDecoder().decode(out), 10) > 0;
+  } catch (e) { return false; }
+}
+function loadSettings() {
+  let s = Object.assign({}, DEFAULTS);
+  try { s = Object.assign(s, JSON.parse(readText(CONFIG))); } catch (e) { /* first run */ }
+  if (s.speakMenus === null) s.speakMenus = !screenReaderRunning();
+  if (!NS.DIFFICULTY[s.difficulty]) s.difficulty = "Normal";
+  return s;
+}
+function saveSettings(s) {
+  try { GLib.mkdir_with_parents(CONFIG_DIR, 0o755); GLib.file_set_contents(CONFIG, JSON.stringify(s, null, 1)); } catch (e) { /* not saved */ }
+}
+
+// ---- Speech: a helper speaks with the voice chosen for all your apps. -----------
+class Speaker {
+  constructor() {
+    this.proc = null; this.pipe = null; this.last = "";
+    try {
+      const helper = GLib.build_filenamev([HERE, "speak_helper.py"]);
+      this.proc = Gio.Subprocess.new(["python3", helper], Gio.SubprocessFlags.STDIN_PIPE);
+      this.pipe = this.proc.get_stdin_pipe();
+    } catch (e) { this.proc = null; }
+  }
+  send(line) {
+    if (!this.pipe) return;
+    try { this.pipe.write_all(new TextEncoder().encode(line + "\n"), null); } catch (e) { this.pipe = null; }
+  }
+  say(text, urgent, rate) {
+    this.last = text;
+    this.send("SAY " + (rate || 175) + " " + (urgent ? 1 : 0) + " " + String(text).replace(/\s+/g, " "));
+  }
+  stop() { this.send("STOP"); }
+  close() { this.stop(); if (this.proc) this.proc.force_exit(); }
+}
+
+// ---- Sound: WAV files made once, played with GStreamer. ------------------------
+class Audio {
+  constructor(settings) {
+    this.settings = settings;
+    this.playing = new Set();
+    this.dir = GLib.build_filenamev([GLib.get_user_cache_dir(), "sona-arcade-quest", "sounds-" + VERSION]);
+    this.ok = Gst !== null && Gst.ElementFactory.find("playbin") !== null;
+    this.pan = this.ok && Gst.ElementFactory.find("audiopanorama") !== null;
+    this.musicBin = null; this.song = null;
+    if (this.ok) this.makeAll();
+  }
+  path(name) { return GLib.build_filenamev([this.dir, name + ".wav"]); }
+  makeAll() {
+    GLib.mkdir_with_parents(this.dir, 0o755);
+    for (const n of NS.SOUND_NAMES) if (!GLib.file_test(this.path(n), GLib.FileTest.EXISTS)) GLib.file_set_contents(this.path(n), NS.wavBytes(NS.makeSound(n)));
+    for (const n of NS.MUSIC_NAMES) if (!GLib.file_test(this.path("music_" + n), GLib.FileTest.EXISTS)) GLib.file_set_contents(this.path("music_" + n), NS.wavBytes(NS.makeMusic(n)));
+  }
+  bin(name, pan, vol) {
+    const pb = Gst.ElementFactory.make("playbin", null);
+    if (!pb) return null;
+    pb.set_property("uri", GLib.filename_to_uri(this.path(name), null));
+    pb.set_property("volume", Math.max(0, Math.min(1.5, vol)));
+    if (this.pan) { const p = Gst.ElementFactory.make("audiopanorama", null); p.set_property("panorama", Math.max(-1, Math.min(1, pan))); pb.set_property("audio-filter", p); }
+    return pb;
+  }
+  play(name, pan, vol) {
+    if (!this.ok || !this.settings.sounds || this.playing.size > 24) return;
+    const pb = this.bin(name, pan || 0, vol === undefined ? 1 : vol);
+    if (!pb) return;
+    const bus = pb.get_bus();
+    bus.add_signal_watch();
+    bus.connect("message", (_b, msg) => {
+      if (msg.type === Gst.MessageType.EOS || msg.type === Gst.MessageType.ERROR) {
+        pb.set_state(Gst.State.NULL); bus.remove_signal_watch(); this.playing.delete(pb);
+      }
+    });
+    this.playing.add(pb);
+    pb.set_state(Gst.State.PLAYING);
+  }
+  music(name) {
+    if (!this.ok) return;
+    if (this.song === name && this.musicBin) { this.musicVolume(); return; }
+    this.stopMusic();
+    this.song = name;
+    if (!name || !this.settings.music) return;
+    const pb = this.bin("music_" + name, 0, this.settings.musicVolume / 100);
+    if (!pb) return;
+    const bus = pb.get_bus();
+    bus.add_signal_watch();
+    bus.connect("message", (_b, msg) => {
+      if (msg.type === Gst.MessageType.EOS) pb.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH, 0);  // loop
+    });
+    this.musicBin = pb; this.musicBus = bus;
+    pb.set_state(Gst.State.PLAYING);
+  }
+  musicVolume() { if (this.musicBin) this.musicBin.set_property("volume", this.settings.musicVolume / 100); }
+  stopMusic() {
+    if (this.musicBin) { this.musicBin.set_state(Gst.State.NULL); this.musicBus.remove_signal_watch(); this.musicBin = null; }
+  }
+  refreshMusic() { const s = this.song; this.stopMusic(); this.song = null; if (this.settings.music) this.music(s); else this.song = s; }
+  stopAll() { for (const pb of this.playing) pb.set_state(Gst.State.NULL); this.playing.clear(); this.stopMusic(); }
+}
+
+// ---- Pictures --------------------------------------------------------------------
+function cairoPen(cr) {
+  const set = c => cr.setSourceRGB(c[0], c[1], c[2]);
+  return {
+    rect(x, y, w, h, c) { set(c); cr.rectangle(x, y, w, h); cr.fill(); },
+    circle(x, y, r, c) { set(c); cr.arc(x, y, Math.max(0.5, r), 0, 2 * Math.PI); cr.fill(); },
+    line(x1, y1, x2, y2, c, w) { set(c); cr.setLineWidth(w || 2); cr.moveTo(x1, y1); cr.lineTo(x2, y2); cr.stroke(); },
+    poly(pts, c) { set(c); cr.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) cr.lineTo(p[0], p[1]); cr.closePath(); cr.fill(); },
+    text(s, x, y, size, c, align) {
+      set(c); cr.selectFontFace("Sans", Cairo.FontSlant.NORMAL, Cairo.FontWeight.BOLD); cr.setFontSize(Math.max(8, size));
+      const ext = cr.textExtents(s);
+      cr.moveTo(align === "center" ? x - ext.width / 2 : x, y); cr.showText(s);
+    }
+  };
+}
+
+// ---- Help --------------------------------------------------------------------------
+const HELP = `HOW TO PLAY SONA ARCADE QUEST
+
+Four games in one app, for blind and sighted players. Every game talks, and
+its sounds come from the left or the right to show where things are. Use
+headphones if you can.
+
+KEYS IN EVERY GAME
+Escape or P: pause, with the choice to go back to the menu.
+L: look around.   S: score and status.   R: repeat the last message.
+F1: the keys for this game.   F2: speech on or off.   F3: sound effects on or off.
+F4: music on or off.   Control Q: quit.
+
+LANTERN KEEP (adventure)
+You are Wren, keeper of the valley lantern. Find the three crystals in
+Mossy Cave, Frost Hall and the Shadow Tower. The valley has six rooms; walk
+off the edge of a room to go to the next one.
+Arrow keys: walk one step.  Space: swing your sword the way you face.
+B: throw a bomb (it opens cracked rock).  W: what is next to you on all four sides.
+Full stop: wait one turn.  Monsters move each time you act.
+When you walk into a room you hear its name, its exits and what is in it.
+Directions are told as steps: "slime 3 right, 2 up".
+
+STARFALL PARTY (party board game)
+One to four people play, and the computer plays the rest of the four friends:
+Juniper the fox, Bramble the badger, Coco the otter and Nova the owl.
+Space: roll the dice.  Y or N: answer the shop and the star.
+Blue spaces give 3 coins, red spaces take 3. Buy a star for 20 coins when you
+reach it. After every round there is a sound game:
+  Quick Draw: press Space when the bell rings, not before.
+  Echo Notes: play the notes back. Up for high, Down for low.
+  Coin Count: count the coins that drop, type the number, press Enter.
+  Star Catch: press Left, Up or Right for the side the star twinkles on.
+Most stars at the end wins; coins break a tie.
+
+BOULDER PEAK (climbing game)
+You are Pip the marmot. Climb five ledges to Pebble the goat at the top right,
+while Grumble the troll rolls boulders down.
+Left and Right: walk.  Up and Down: climb a ladder (stand at one first).
+Space: jump. A rumble from one side means a boulder is rolling at you; it gets
+louder and higher as it nears. Two quick high beeps: jump now!
+The soft double ping is the ladder beacon: it comes from the side of the
+nearest ladder up. A rising two-note chime means you are at a ladder up.
+
+COMET RUN (speed game)
+You are Zip the jackrabbit. Race through three zones on a three-lane track.
+Left and Right: change lanes.  Up or Space: jump.  Down: duck.
+Each thing makes its own sound from its lane before you reach it:
+  spikes: two beeps, then a rising zap. Jump!
+  low bar: a low buzz, then a falling tone. Duck!
+  wall: a heavy thud, then a double thud. Change lanes!
+  sparks: a sparkle. Go to their lane to pick them up.
+Sparks guard you: if you are hit while you have sparks, you lose the sparks
+instead of a life. 50 sparks give an extra life.
+
+Each game has "Learn the sounds" on its page, to hear every sound with its
+meaning, and three difficulties: Easy, Normal and Hard.
+
+Sona Arcade Quest is free software under the GNU General Public License,
+version 3 or later. All characters, places and music are original.`;
+
+// ---- The window ----------------------------------------------------------------------
+const KEYMAP = { Left: "left", KP_Left: "left", Right: "right", KP_Right: "right", Up: "up", KP_Up: "up", Down: "down", KP_Down: "down",
+  space: "act", Return: "enter", KP_Enter: "enter", b: "alt", y: "yes", n: "no", l: "look", s: "status", w: "around", period: "wait" };
+
+class Win {
+  constructor(app) {
+    this.settings = loadSettings();
+    this.speaker = new Speaker();
+    this.audio = new Audio(this.settings);
+    this.game = null; this.info = null; this.paused = false;
+    this.win = new Gtk.ApplicationWindow({ application: app, title: NAME, default_width: 960, default_height: 720 });
+    this.css = new Gtk.CssProvider();
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), this.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+    this.stack = new Gtk.Stack();
+    this.win.add(this.stack);
+    this.win.connect("key-press-event", (_w, ev) => this.onKey(ev));
+    this.win.connect("set-focus", (_w, widget) => this.onFocus(widget));
+    this.win.connect("delete-event", () => { this.quit(); return false; });
+    this.win.connect("focus-out-event", () => { if (this.game && !this.game.over && !this.paused && this.stack.get_visible_child_name() === "play") this.pause(); return false; });
+    this.applyStyle();
+    this.menu();
+    this.win.show_all();
+    this.last = GLib.get_monotonic_time();
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => this.tick());
+    this.say("Welcome to " + NAME + ". Four games: Lantern Keep, Starfall Party, Boulder Peak and Comet Run. Use Tab or the arrow keys to choose.", true);
+  }
+  // -- helpers
+  say(text, urgent) {
+    if (!text) return;
+    this.lastText = text;
+    if (this.status) this.status.set_text(text);
+    if (this.settings.speech) this.speaker.say(text, urgent, this.settings.rate);
+  }
+  name(widget, name, desc) {
+    const acc = widget.get_accessible();
+    // Atk.Object's own methods: buttons also have Atk.Action methods with the same names.
+    if (acc) { if (name) Atk.Object.prototype.set_name.call(acc, name); if (desc) Atk.Object.prototype.set_description.call(acc, desc); }
+    if (desc) widget.set_tooltip_text(desc);
+    return widget;
+  }
+  button(label, fn, desc) {
+    const b = Gtk.Button.new_with_mnemonic(label);
+    b.connect("clicked", () => { this.audio.play("click", 0, 0.5); fn(); });
+    this.name(b, label.replace(/_/g, ""), desc);
+    return b;
+  }
+  label(text, big) {
+    const l = new Gtk.Label({ label: text, wrap: true, xalign: 0, selectable: false });
+    if (big) l.get_style_context().add_class("title");
+    return l;
+  }
+  page(id, title, widgets, focus) {
+    const old = this.stack.get_child_by_name(id);
+    if (old) this.stack.remove(old);
+    const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 10, margin: 24 });
+    box.pack_start(this.label(title, true), false, false, 0);
+    for (const w of widgets) box.pack_start(w, false, false, 0);
+    const scroll = new Gtk.ScrolledWindow();
+    scroll.add(box);
+    this.stack.add_named(scroll, id);
+    scroll.show_all();
+    this.stack.set_visible_child_name(id);
+    this.win.set_title(title + " - " + NAME);
+    if (focus) focus.grab_focus();
+  }
+  onFocus(widget) {
+    if (!widget || !this.settings.speakMenus || this.stack.get_visible_child_name() === "play") return;
+    const acc = widget.get_accessible();
+    let text = acc ? Atk.Object.prototype.get_name.call(acc) || "" : "";
+    if (widget instanceof Gtk.CheckButton) text += widget.get_active() ? ", on" : ", off";
+    const desc = acc ? Atk.Object.prototype.get_description.call(acc) : "";
+    if (desc) text += ". " + desc;
+    if (text) this.speaker.say(text, true, this.settings.rate);
+  }
+  applyStyle() {
+    const size = this.settings.large ? 22 : 16;
+    const colors = this.settings.contrast ? "window, scrolledwindow, viewport, box { background: #000; color: #fff; } button { background: #000; color: #ff0; border: 3px solid #ff0; } button:focus { background: #ff0; color: #000; }"
+      : "button:focus { outline: 3px solid #1c71d8; }";
+    this.css.load_from_data(`* { font-size: ${size}px; } .title { font-size: ${size + 10}px; font-weight: bold; } button { padding: 10px; } ${colors}`);
+  }
+  set(key, value) { this.settings[key] = value; saveSettings(this.settings); }
+  // -- pages
+  menu() {
+    this.game = null;
+    this.audio.music("menu");
+    const games = NS.GAMES.map((g, i) => this.button("_" + (i + 1) + " " + g.name, () => this.gamePage(g), g.kind + ". " + g.desc + (this.settings.best[g.id] ? " Best score " + this.settings.best[g.id] + "." : "")));
+    this.page("menu", NAME, [
+      this.label("Choose a game. Every game can be played by sound alone or by sight."),
+      ...games,
+      this.button("_Settings", () => this.settingsPage(), "Speech, sounds, music, colors and difficulty"),
+      this.button("_How to play", () => this.helpPage(), "Keys and sounds for all four games"),
+      this.button("_Quit", () => this.quit(), "Close " + NAME)
+    ], games[0]);
+  }
+  combo(labelText, items, current, onChange) {
+    const box = new Gtk.Box({ spacing: 8 });
+    const c = new Gtk.ComboBoxText();
+    for (const [id, text] of items) c.append(String(id), text);
+    c.set_active_id(String(current));
+    c.connect("changed", () => { onChange(c.get_active_id()); this.speaker.say(c.get_active_text(), true, this.settings.rate); });
+    const l = Gtk.Label.new_with_mnemonic(labelText);
+    l.set_mnemonic_widget(c);
+    this.name(c, labelText.replace(/_/g, "").replace(/:$/, ""));
+    box.pack_start(l, false, false, 0); box.pack_start(c, false, false, 0);
+    return box;
+  }
+  check(label, key, after) {
+    const c = Gtk.CheckButton.new_with_mnemonic(label);
+    c.set_active(!!this.settings[key]);
+    this.name(c, label.replace(/_/g, ""));
+    c.connect("toggled", () => { this.set(key, c.get_active()); if (after) after(); this.speaker.say(label.replace(/_/g, "") + (c.get_active() ? ", on" : ", off"), true, this.settings.rate); });
+    return c;
+  }
+  gamePage(info) {
+    this.info = info;
+    this.audio.music("menu");
+    const play = this.button("_Play", () => this.start(), "Start " + info.name);
+    const extra = [];
+    if (info.id === "party") {
+      extra.push(this.combo("_People playing:", [[1, "1 person"], [2, "2 people"], [3, "3 people"], [4, "4 people"]], this.settings.humans, v => this.set("humans", Number(v))));
+      extra.push(this.combo("_Rounds:", [[5, "5 rounds, short"], [10, "10 rounds"], [15, "15 rounds, long"]], this.settings.rounds, v => this.set("rounds", Number(v))));
+    }
+    if (info.id === "keep") extra.push(this.check("_Easy aim: the sword turns to a monster next to you", "easyAim"));
+    if (info.id === "peak") extra.push(this.check("Ladder _beacon: a soft ping from the nearest ladder up", "beacon"));
+    this.page("game", info.name, [
+      this.label(info.kind + ". " + info.desc),
+      this.label("Keys: " + info.keys),
+      play,
+      this.combo("_Difficulty:", [["Easy", "Easy"], ["Normal", "Normal"], ["Hard", "Hard"]], this.settings.difficulty, v => this.set("difficulty", v)),
+      ...extra,
+      this.button("_Learn the sounds", () => this.soundsPage(info), "Hear each sound in this game and what it means"),
+      this.button("_Back", () => this.menu(), "Back to the list of games")
+    ], play);
+  }
+  soundsPage(info) {
+    const list = NS.SOUND_GUIDE[info.id].map(([snd, meaning]) => this.button(meaning, () => { this.audio.play(snd); }, "Plays the sound"));
+    this.page("sounds", "Sounds of " + info.name, [this.label("Press a button to hear its sound."), ...list, this.button("_Back", () => this.gamePage(info))], list[0]);
+  }
+  settingsPage() {
+    const s = this.settings;
+    const vol = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5);
+    vol.set_value(s.musicVolume);
+    this.name(vol, "Music volume");
+    vol.connect("value-changed", () => { this.set("musicVolume", Math.round(vol.get_value())); this.audio.musicVolume(); });
+    const volBox = new Gtk.Box({ spacing: 8 });
+    const vl = Gtk.Label.new_with_mnemonic("Music _volume:"); vl.set_mnemonic_widget(vol);
+    volBox.pack_start(vl, false, false, 0); volBox.pack_start(vol, true, true, 0);
+    const back = this.button("_Back", () => this.menu());
+    this.page("settings", "Settings", [
+      this.check("_Speak game messages", "speech", () => { if (!s.speech) this.speaker.stop(); }),
+      this.check("Speak _menu buttons as you move (turn off if your screen reader reads them)", "speakMenus"),
+      this.check("Sound _effects", "sounds"),
+      this.check("M_usic", "music", () => this.audio.refreshMusic()),
+      volBox,
+      this.combo("Speech _speed:", [[140, "Slow"], [175, "Normal"], [215, "Fast"], [260, "Very fast"]], s.rate, v => this.set("rate", Number(v))),
+      this.check("_High contrast", "contrast", () => this.applyStyle()),
+      this.check("_Large text", "large", () => this.applyStyle()),
+      back
+    ], back);
+  }
+  helpPage() {
+    const view = new Gtk.TextView({ editable: false, cursor_visible: true, wrap_mode: Gtk.WrapMode.WORD });
+    view.get_buffer().set_text(HELP, -1);
+    this.name(view, "How to play");
+    const back = this.button("_Back", () => this.menu());
+    this.page("help", "How to play", [view, back], view);
+  }
+  // -- playing
+  start() {
+    const info = this.info, s = this.settings;
+    this.game = info.make({ seed: Date.now() % 1000000, difficulty: s.difficulty, humans: s.humans, rounds: s.rounds, easyAim: s.easyAim, beacon: s.beacon });
+    this.paused = false;
+    this.area = new Gtk.DrawingArea({ can_focus: true, hexpand: true, vexpand: true });
+    this.name(this.area, info.name, "Game screen. Press F1 for the keys.");
+    this.area.connect("draw", (_a, cr) => {
+      try { NS.drawGame(this.game, cairoPen(cr), this.area.get_allocated_width(), this.area.get_allocated_height(), this.settings.contrast); }
+      catch (e) { log(e); }
+      cr.$dispose();
+      return true;
+    });
+    this.status = new Gtk.Label({ label: "", wrap: true, xalign: 0 });
+    this.name(this.status, "Last message");
+    const old = this.stack.get_child_by_name("play");
+    if (old) this.stack.remove(old);
+    const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 6 });
+    box.pack_start(this.area, true, true, 0);
+    box.pack_start(this.status, false, false, 6);
+    this.stack.add_named(box, "play");
+    box.show_all();
+    this.stack.set_visible_child_name("play");
+    this.win.set_title(info.name + " - " + NAME);
+    this.area.grab_focus();
+    this.audio.music(info.id);
+    this.say(this.game.intro(), true);
+    this.flush();
+    this.last = GLib.get_monotonic_time();
+  }
+  flush() {
+    if (!this.game) return;
+    for (const e of this.game.take()) {
+      if (e.s) this.audio.play(e.s, e.pan, e.vol);
+      if (e.say) this.say(e.say, e.urgent);
+    }
+  }
+  tick() {
+    const now = GLib.get_monotonic_time(), dt = Math.min(0.1, (now - this.last) / 1e6);
+    this.last = now;
+    if (this.game && !this.paused && this.stack.get_visible_child_name() === "play") {
+      this.game.tick(dt);
+      this.flush();
+      this.area.queue_draw();
+      if (this.game.over && !this.overShown) { this.overShown = true; GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => { this.overPage(); return false; }); }
+    }
+    return true;
+  }
+  overPage() {
+    const g = this.game, id = this.info.id;
+    let text = (g.won ? "You won! " : "Game over. ") + "Score " + g.score + ".";
+    if (g.score > (this.settings.best[id] || 0)) { this.settings.best[id] = g.score; saveSettings(this.settings); text += " A new best score!"; }
+    else if (this.settings.best[id]) text += " Your best is " + this.settings.best[id] + ".";
+    this.overShown = false;
+    this.game = null;
+    const again = this.button("Play _again", () => this.start());
+    this.audio.music("menu");
+    this.page("over", this.info.name, [this.label(text), again, this.button("_Back to the menu", () => this.menu())], again);
+    this.say(text, false);
+  }
+  pause() {
+    this.paused = true;
+    this.audio.play("pause");
+    this.speaker.stop();
+    const resume = this.button("_Resume", () => this.resume());
+    this.page("pause", "Paused", [resume, this.button("_Keys for this game", () => this.say(this.info.keys, true)),
+      this.button("_Quit to the menu", () => { this.game = null; this.menu(); })], resume);
+    this.say("Paused. Resume, keys, or quit to the menu.", true);
+  }
+  resume() {
+    this.paused = false;
+    this.stack.set_visible_child_name("play");
+    this.win.set_title(this.info.name + " - " + NAME);
+    this.area.grab_focus();
+    this.audio.play("resume");
+    this.last = GLib.get_monotonic_time();
+    this.say("Playing.", true);
+  }
+  onKey(ev) {
+    const [, keyval] = ev.get_keyval();
+    const [, state] = ev.get_state();
+    const name = Gdk.keyval_name(keyval);
+    if ((state & Gdk.ModifierType.CONTROL_MASK) && (name === "q" || name === "Q")) { this.quit(); return true; }
+    if (name === "F2") { this.set("speech", !this.settings.speech); this.speaker.stop(); this.speaker.say("Speech " + (this.settings.speech ? "on" : "off"), true, this.settings.rate); return true; }
+    if (name === "F3") { this.set("sounds", !this.settings.sounds); this.say("Sound effects " + (this.settings.sounds ? "on" : "off"), true); return true; }
+    if (name === "F4") { this.set("music", !this.settings.music); this.audio.refreshMusic(); this.say("Music " + (this.settings.music ? "on" : "off"), true); return true; }
+    const playing = this.game && !this.paused && this.stack.get_visible_child_name() === "play";
+    if (!playing) {
+      if (name === "Escape") {
+        const page = this.stack.get_visible_child_name();
+        if (page === "pause") this.resume();
+        else if (page === "sounds") this.gamePage(this.info);
+        else if (page !== "menu" && page !== "play") this.menu();
+        return true;
+      }
+      return false;
+    }
+    if (this.game.over) return true;
+    if (name === "Escape" || name === "p" || name === "P") { this.pause(); return true; }
+    if (name === "F1") { this.say(this.info.keys, true); return true; }
+    if (name === "r" || name === "R") { this.say(this.lastText || "", true); return true; }
+    let action = KEYMAP[name] || KEYMAP[name.toLowerCase()];
+    if (/^(KP_)?[0-9]$/.test(name)) action = "d" + name.slice(-1);
+    if (this.info.id === "party" && action === "enter" && !(this.game.mini && this.game.mini.kind === "count")) action = "act";
+    if (!action) return false;
+    this.game.press(action);
+    this.flush();
+    this.area.queue_draw();
+    return true;
+  }
+  quit() {
+    saveSettings(this.settings);
+    this.audio.stopAll();
+    this.speaker.close();
+    this.win.get_application().quit();
+  }
+}
+
+// A self-test for hidden screens: SONA_ARCADE_SELFTEST=<folder> plays each game
+// a little, saves a picture of it in the folder, and quits.
+function selfTest(w, dir) {
+  const plans = { keep: ["up", "up", "left", "act", "look", "around", "alt"], party: ["act"], peak: ["right", "right", "act", "look"], comet: ["left", "act", "down", "look"] };
+  let i = 0;
+  const next = () => {
+    if (i >= NS.GAMES.length) { w.settingsPage(); w.helpPage(); w.menu(); print("SELFTEST OK " + NS.GAMES.length + " games"); w.quit(); return false; }
+    const info = NS.GAMES[i++];
+    w.gamePage(info); w.soundsPage(info); w.gamePage(info); w.start();
+    for (const a of plans[info.id]) { w.game.press(a); for (let k = 0; k < 20; k++) w.game.tick(0.05); w.flush(); }
+    for (let k = 0; k < 60; k++) { w.game.tick(0.05); w.flush(); }
+    const surf = new Cairo.ImageSurface(Cairo.Format.RGB24, 960, 640), cr = new Cairo.Context(surf);
+    NS.drawGame(w.game, cairoPen(cr), 960, 640, i % 2 === 0);
+    surf.writeToPNG(GLib.build_filenamev([dir, info.id + ".png"]));
+    cr.$dispose();
+    w.pause(); w.resume();
+    print("played " + info.name + ": " + w.lastText.slice(0, 80));
+    return true;
+  };
+  GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, next);
+}
+
+const app = new Gtk.Application({ application_id: APP_ID, flags: Gio.ApplicationFlags.FLAGS_NONE });
+let mainWin = null;
+app.connect("activate", () => {
+  if (mainWin) { mainWin.win.present(); return; }
+  mainWin = new Win(app);
+  if (GLib.getenv("SONA_ARCADE_SELFTEST")) selfTest(mainWin, GLib.getenv("SONA_ARCADE_SELFTEST"));
+});
+app.run([System.programInvocationName].concat(ARGV));

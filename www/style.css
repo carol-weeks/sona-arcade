@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+html { font-size: 20px; }
+html.big { font-size: 26px; }
+body { margin: 0; font-family: sans-serif; background: #14193a; color: #fff; }
+main { max-width: 900px; margin: 0 auto; padding: 12px; }
+h1 { font-size: 1.6rem; margin: 8px 0 12px; }
+p { line-height: 1.4; }
+button, select { display: block; width: 100%; min-height: 56px; margin: 8px 0; font-size: 1rem; border-radius: 10px;
+  border: 3px solid #ffd21a; background: #232a5c; color: #fff; text-align: left; padding: 8px 14px; }
+button:focus, select:focus { outline: 4px solid #fff; background: #ffd21a; color: #000; }
+label.opt { display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 1rem; }
+label.opt input { width: 30px; height: 30px; }
+label.field { display: block; margin: 8px 0; }
+input[type=range] { width: 100%; min-height: 44px; }
+canvas { display: block; width: 100%; height: 55vh; background: #000; border-radius: 8px; }
+.pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.pad button { margin: 0; text-align: center; min-height: 64px; }
+.status { max-width: 900px; margin: 0 auto; padding: 0 12px 12px; min-height: 2.8em; }
+pre { white-space: pre-wrap; font-family: sans-serif; }
+body.contrast { background: #000; }
+body.contrast button, body.contrast select { background: #000; color: #ff0; border-color: #ff0; }
+body.contrast button:focus { background: #ff0; color: #000; }

@@ -1,0 +1,8 @@
+result
+result-*
+mobile/android/build/
+mobile/android/release.keystore
+mobile/android/release.keystore.password
+windows/build/
+windows/cache/
+node_modules/

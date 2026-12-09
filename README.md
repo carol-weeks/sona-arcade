@@ -1,0 +1,52 @@
+# Sona Arcade Quest
+
+Four original games in one app, made for blind and sighted players. For Linux (NixOS,
+GTK 3), Android and Windows.
+
+* **Lantern Keep**, an adventure. Wren, keeper of the valley lantern, explores a valley
+  and three dungeons, finds keys and bombs, fights monsters with a sword, and beats three
+  bosses to win back the crystals.
+* **Starfall Party**, a party board game for one to four people. Roll the dice, gather
+  coins, buy stars, and play a sound game after every round: Quick Draw, Echo Notes,
+  Coin Count and Star Catch.
+* **Boulder Peak**, a climbing game. Pip the marmot climbs ladders up four mountains and
+  jumps over the boulders that Grumble the troll rolls down.
+* **Comet Run**, a speed game. Zip the jackrabbit races down a three-lane sky track,
+  jumping spikes, ducking bars, dodging walls and gathering sparks.
+
+All characters, places, pictures, sounds and music are original and were made for this
+app. The music and sound effects are made by the app itself from simple waves.
+
+## Made to be played by ear
+
+* Every game speaks: rooms and what is in them, whose turn it is, what just happened.
+* Sounds come from the left or right to show where things are: monsters, boulders,
+  ladders, things on the track. Louder means closer. Use headphones if you can.
+* Every game has **Learn the sounds**, to hear each sound with its meaning.
+* L looks around, S tells the score, R repeats the last message, F1 tells the keys.
+* Easy, Normal and Hard. Easy aim in Lantern Keep and a ladder beacon in Boulder Peak.
+* High contrast and large text. On Linux it speaks with the voice chosen for all your
+  apps, and the menus work with your screen reader.
+
+## Run it
+
+* Linux (NixOS): `nix-build` then `result/bin/sona-arcade-quest`.
+* Android: install `SonaArcadeQuest.apk` from the releases page.
+* Windows: unzip `SonaArcadeQuest-Windows.zip` and run `SonaArcadeQuest.exe`.
+
+## Build and test
+
+* Game rules, sounds and pictures: `www/games.js`, `www/sounds.js`, `www/draw.js`,
+  shared by all three versions. Linux app: `linux/main.js` (GJS). Phone and Windows:
+  `www/app.js`.
+* `node tests/test_games.js` plays every game with computer players (they win Lantern
+  Keep and Comet Run every time) and checks every sound exists.
+* `electron tests/web_smoke.js` (on a hidden display) tests the phone and Windows app.
+* Android: `cd mobile/android && nix-shell sdk.nix --run ./build.sh`.
+* Windows: `nix-shell -p curl unzip zip nsis librsvg imagemagick python3 --run windows/build.sh`.
+
+## License
+
+Sona Arcade Quest is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License, version 3 or (at your option) any later version.
+See [LICENSE](LICENSE).

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#14193a"/>
+  <polygon points="64,14 76,48 112,48 83,69 94,104 64,83 34,104 45,69 16,48 52,48" fill="#ffd21a"/>
+  <circle cx="64" cy="62" r="14" fill="#2a7fff"/>
+  <text x="64" y="122" font-family="sans-serif" font-size="16" font-weight="bold" fill="#fff" text-anchor="middle">ARCADE</text>
+</svg>
