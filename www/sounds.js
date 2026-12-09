@@ -236,8 +236,8 @@ var makeMusic = function (name) {
 var SOUND_GUIDE = {
   keep: [["step", "A footstep on the path. It comes from your side of the room."], ["step_grass", "A footstep in grass."], ["step_stone", "A footstep on a dungeon floor."],
     ["bump", "You bumped into a wall."], ["splash", "Water is in the way."], ["room", "You walked into a new room."], ["edge", "You are at an exit at the edge of the room."],
-    ["growl_s", "A slime is near. Louder means closer."], ["growl_v", "A bat is near."], ["growl_g", "A goblin is near."], ["growl_boss", "The dungeon's boss is near."],
-    ["swing", "Your sword swing missed."], ["hit", "Your sword hit a monster."], ["defeat", "A monster is gone."], ["ouch", "A monster hit you."],
+    ["growl_s", "A puddle blob is near. Louder means closer."], ["growl_v", "A flitter moth is near."], ["growl_g", "A thornling is near."], ["growl_boss", "The dungeon's boss is near."],
+    ["swing", "Your staff swing missed."], ["hit", "Your staff hit a monster."], ["defeat", "A monster is gone."], ["ouch", "A monster hit you."],
     ["key", "You found a key."], ["unlock", "A locked door opens."], ["locked", "Locked. You need a key, or something else."], ["bomb", "A bomb goes off."], ["secret", "A secret way opened."],
     ["heart", "A heart fills up your hearts."], ["gem", "A gem, 50 points."], ["crystal", "A crystal!"]],
   party: [["turn", "A new player's turn."], ["dice", "The dice roll."], ["hop_6", "A hop from space to space. The notes go down as you near the end of your move."],
@@ -246,9 +246,9 @@ var SOUND_GUIDE = {
     ["coin_drop", "Coin Count: one coin. Count them."], ["twinkle", "Star Catch: a star. Press the arrow for its side."], ["catch", "You caught it."], ["miss", "Missed."]],
   peak: [["step_0", "A footstep. Higher ledges have higher footsteps."], ["ladder_up", "A ladder up is here. Press Up."], ["ladder_down", "A ladder down is here."],
     ["beacon", "The ladder beacon: the nearest ladder up is on this side. Louder means closer."], ["beacon_here", "You are standing at a ladder up."], ["climb_3", "Climbing a rung."],
-    ["throw", "Grumble the troll throws a boulder."], ["rumble_5", "A boulder is rolling toward you, still far."], ["rumble_2", "A boulder is close!"], ["jump_now", "Jump now! Press Space."],
+    ["throw", "Rumbold the stone giant throws a boulder."], ["rumble_5", "A boulder is rolling toward you, still far."], ["rumble_2", "A boulder is close!"], ["jump_now", "Jump now! Press Space."],
     ["over", "You jumped over a boulder."], ["thud", "A boulder dropped onto your ledge."], ["tumble", "A boulder tumbles down a ladder."], ["crash", "A boulder hit you."], ["gem", "A gem, 50 points."]],
-  comet: [["run", "Zip's running feet."], ["swish", "You changed lanes."], ["warn_spark", "Sparks ahead. Go to their side to pick them up."], ["spark", "You picked up a spark."],
+  comet: [["run", "Skye's wingbeats."], ["swish", "You changed lanes."], ["warn_spark", "Sparks ahead. Go to their side to pick them up."], ["spark", "You picked up a spark."],
     ["warn_spike", "Spikes ahead in that lane."], ["now_spike", "Spikes right in front of you: jump now!"], ["warn_bar", "A low bar ahead."], ["now_bar", "Low bar in front of you: duck now!"],
     ["warn_wall", "A wall ahead in that lane."], ["now_wall", "A wall in front of you: change lanes now!"], ["warn_spring", "A spring ahead. Run onto it for a big bounce."],
     ["cleared", "You cleared the spikes."], ["lose_sparks", "Hit! You lost your sparks but kept your life."], ["crash", "Hit! You lost a life."]]

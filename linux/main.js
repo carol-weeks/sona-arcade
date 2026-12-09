@@ -11,7 +11,7 @@ const System = imports.system;
 let Gst = null;
 try { imports.gi.versions.Gst = "1.0"; Gst = imports.gi.Gst; Gst.init(null); } catch (e) { Gst = null; }
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const APP_ID = "org.sona.ArcadeQuest";
 const NAME = "Sona Arcade Quest";
 const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
@@ -162,18 +162,18 @@ F1: the keys for this game.   F2: speech on or off.   F3: sound effects on or of
 F4: music on or off.   Control Q: quit.
 
 LANTERN KEEP (adventure)
-You are Wren, keeper of the valley lantern. Find the three crystals in
+You are Rowan the red panda, ranger of the valley lantern. Find the three crystals in
 Mossy Cave, Frost Hall and the Shadow Tower. The valley has six rooms; walk
 off the edge of a room to go to the next one.
-Arrow keys: walk one step.  Space: swing your sword the way you face.
+Arrow keys: walk one step.  Space: swing your staff the way you face.
 B: throw a bomb (it opens cracked rock).  W: what is next to you on all four sides.
 Full stop: wait one turn.  Monsters move each time you act.
 When you walk into a room you hear its name, its exits and what is in it.
-Directions are told as steps: "slime 3 right, 2 up".
+Directions are told as steps: "puddle blob 3 right, 2 up".
 
 STARFALL PARTY (party board game)
 One to four people play, and the computer plays the rest of the four friends:
-Juniper the fox, Bramble the badger, Coco the otter and Nova the owl.
+Maple the raccoon, Sprout the frog, Tango the parrot and Willow the deer.
 Space: roll the dice.  Y or N: answer the shop and the star.
 Blue spaces give 3 coins, red spaces take 3. Buy a star for 20 coins when you
 reach it. After every round there is a sound game:
@@ -184,8 +184,8 @@ reach it. After every round there is a sound game:
 Most stars at the end wins; coins break a tie.
 
 BOULDER PEAK (climbing game)
-You are Pip the marmot. Climb five ledges to Pebble the goat at the top right,
-while Grumble the troll rolls boulders down.
+You are Tuck the pika. Climb five ledges to Dot the baby yak at the top right,
+while Rumbold the stone giant rolls boulders down.
 Left and Right: walk.  Up and Down: climb a ladder (stand at one first).
 Space: jump. A rumble from one side means a boulder is rolling at you; it gets
 louder and higher as it nears. Two quick high beeps: jump now!
@@ -193,7 +193,7 @@ The soft double ping is the ladder beacon: it comes from the side of the
 nearest ladder up. A rising two-note chime means you are at a ladder up.
 
 COMET RUN (speed game)
-You are Zip the jackrabbit. Race through three zones on a three-lane track.
+You are Skye the swift. Race through three zones on a three-lane track.
 Left and Right: change lanes.  Up or Space: jump.  Down: duck.
 Each thing makes its own sound from its lane before you reach it:
   spikes: two beeps, then a rising zap. Jump!
@@ -331,7 +331,7 @@ class Win {
       extra.push(this.combo("_People playing:", [[1, "1 person"], [2, "2 people"], [3, "3 people"], [4, "4 people"]], this.settings.humans, v => this.set("humans", Number(v))));
       extra.push(this.combo("_Rounds:", [[5, "5 rounds, short"], [10, "10 rounds"], [15, "15 rounds, long"]], this.settings.rounds, v => this.set("rounds", Number(v))));
     }
-    if (info.id === "keep") extra.push(this.check("_Easy aim: the sword turns to a monster next to you", "easyAim"));
+    if (info.id === "keep") extra.push(this.check("_Easy aim: the staff turns to a monster next to you", "easyAim"));
     if (info.id === "peak") extra.push(this.check("Ladder _beacon: a soft ping from the nearest ladder up", "beacon"));
     this.page("game", info.name, [
       this.label(info.kind + ". " + info.desc),

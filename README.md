@@ -3,15 +3,15 @@
 Four original games in one app, made for blind and sighted players. For Linux (NixOS,
 GTK 3), Android and Windows.
 
-* **Lantern Keep**, an adventure. Wren, keeper of the valley lantern, explores a valley
-  and three dungeons, finds keys and bombs, fights monsters with a sword, and beats three
+* **Lantern Keep**, an adventure. Rowan the red panda, ranger of the valley lantern, explores a valley
+  and three dungeons, finds keys and bombs, fights puddle blobs, flitter moths and thornlings with a lantern staff, and beats three
   bosses to win back the crystals.
 * **Starfall Party**, a party board game for one to four people. Roll the dice, gather
   coins, buy stars, and play a sound game after every round: Quick Draw, Echo Notes,
   Coin Count and Star Catch.
-* **Boulder Peak**, a climbing game. Pip the marmot climbs ladders up four mountains and
-  jumps over the boulders that Grumble the troll rolls down.
-* **Comet Run**, a speed game. Zip the jackrabbit races down a three-lane sky track,
+* **Boulder Peak**, a climbing game. Tuck the pika climbs ladders up four mountains and
+  jumps over the boulders that Rumbold the stone giant rolls down.
+* **Comet Run**, a speed game. Skye the swift races down a three-lane sky track,
   jumping spikes, ducking bars, dodging walls and gathering sparks.
 
 All characters, places, pictures, sounds and music are original and were made for this

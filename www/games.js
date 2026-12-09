@@ -58,7 +58,7 @@ var GameBase = class {
 // D locked door (a small key opens it)  = the crystal gate (needs 2 crystals)
 // 1 2 3 dungeon doors  < the way out of a dungeon
 // k key  b bombs  h heart  H heart container (one more heart)  $ gem
-// i sign  o Old Fern the sage  s slime  v bat  g goblin  X the dungeon's boss
+// i sign  o Old Thistle the tortoise  s puddle blob  v flitter moth  g thornling  X the dungeon's boss
 var KEEP_AREAS = {
   valley: {
     name: "Lantern Valley",
@@ -126,7 +126,7 @@ var KEEP_AREAS = {
     }
   },
   cave: {
-    name: "Mossy Cave", boss: "Mossback the giant toad", bossHp: 4,
+    name: "Mossy Cave", boss: "Bogwhistle the swamp newt", bossHp: 4,
     rooms: {
       "0,1": { name: "Cave mouth", map: [
         "######D######",
@@ -158,7 +158,7 @@ var KEEP_AREAS = {
         "#.##....##..#",
         "#...........#",
         "######.######"] },
-      "1,0": { name: "Toad's pool", map: [
+      "1,0": { name: "Newt's pool", map: [
         "#############",
         "#...........#",
         "#..~.....~..#",
@@ -171,7 +171,7 @@ var KEEP_AREAS = {
     }
   },
   frost: {
-    name: "Frost Hall", boss: "the Frost Wraith", bossHp: 6,
+    name: "Frost Hall", boss: "the Ice Moth Queen", bossHp: 6,
     rooms: {
       "0,0": { name: "Icy entrance", map: [
         "#############",
@@ -193,7 +193,7 @@ var KEEP_AREAS = {
         "#.~~~...v...#",
         "#..h........#",
         "#############"] },
-      "2,0": { name: "Wraith's throne", map: [
+      "2,0": { name: "Moth Queen's hall", map: [
         "#############",
         "#...........#",
         "#..~.....~..#",
@@ -206,7 +206,7 @@ var KEEP_AREAS = {
     }
   },
   tower: {
-    name: "Shadow Tower", boss: "the Shadow King", bossHp: 8,
+    name: "Shadow Tower", boss: "Morrow the shadow dragon", bossHp: 8,
     rooms: {
       "0,2": { name: "Tower gate", map: [
         "######D######",
@@ -253,22 +253,22 @@ var KEEP_EXITS = {
   tower: { area: "valley", room: "1,0", x: 5, y: 1 }
 };
 var KEEP_SIGNS = {
-  "valley 0,0": "The sign says: Mossy Cave is just to the north west. Old Fern says a toad lives inside.",
+  "valley 0,0": "The sign says: Mossy Cave is just to the north west. Old Thistle says a giant newt lives inside.",
   "valley 1,0": "The sign says: The crystal gate opens only for a hero with two crystals.",
   "valley 2,0": "The sign says: Cracked rock blocks Frost Hall. Something that goes boom could open it.",
   "valley 1,1": "The sign says: Home Meadow. Mossy Cave is up and to the left. Frost Ridge is up and to the right."
 };
 var KEEP_MONSTERS = {
-  s: { name: "slime", hp: 1, points: 10 },
-  v: { name: "bat", hp: 1, points: 15 },
-  g: { name: "goblin", hp: 2, points: 30 },
+  s: { name: "puddle blob", hp: 1, points: 10 },
+  v: { name: "flitter moth", hp: 1, points: 15 },
+  g: { name: "thornling", hp: 2, points: 30 },
   X: { name: "boss", hp: 5, points: 200 }
 };
 var KEEP_TILES = {
   "#": "wall", "~": "water", "c": "cracked rock", "D": "locked door", "=": "crystal gate",
   "1": "the door to Mossy Cave", "2": "the door to Frost Hall", "3": "the door to the Shadow Tower",
   "<": "the way out", "k": "a key", "b": "bombs", "h": "a heart", "H": "a heart container",
-  "$": "a gem", "i": "a sign", "o": "Old Fern the sage", "C": "a crystal"
+  "$": "a gem", "i": "a sign", "o": "Old Thistle the tortoise", "C": "a crystal"
 };
 var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 var DIR_WORD = { up: "north", down: "south", left: "west", right: "east" };
@@ -293,9 +293,9 @@ var KeepGame = class extends GameBase {
     this.enter(this.start.area, this.start.room, this.start.x, this.start.y, true);
   }
   intro() {
-    return "Lantern Keep. You are Wren, keeper of the valley lantern. The Shadow King has stolen " +
+    return "Lantern Keep. You are Rowan the red panda, ranger of the valley lantern. Morrow the shadow dragon has stolen " +
       "the light of the three crystals. Find the crystals in Mossy Cave, Frost Hall and the " +
-      "Shadow Tower. Arrow keys walk one step. Space swings your sword the way you face. " +
+      "Shadow Tower. Arrow keys walk one step. Space swings your staff the way you face. " +
       "B throws a bomb. L looks around. W tells you what is next to you.";
   }
   key() { return this.area + " " + this.roomId; }
@@ -426,9 +426,9 @@ var KeepGame = class extends GameBase {
     this.monstersTurn();
   }
   sage() {
-    if (this.crystals === 0) return "Old Fern says: Hello, Wren. Mossy Cave is up and to the left. Use keys on locked doors, and swing your sword with Space. Good luck!";
-    if (this.crystals === 1) return "Old Fern says: One crystal! Frost Hall is past Frost Ridge, up and to the right. Bombs from the cave can open cracked rock.";
-    return "Old Fern says: Two crystals! The crystal gate in the Old Ruins will open for you now. The Shadow Tower waits beyond it.";
+    if (this.crystals === 0) return "Old Thistle says: Hello, Rowan. Mossy Cave is up and to the left. Use keys on locked doors, and swing your staff with Space. Good luck!";
+    if (this.crystals === 1) return "Old Thistle says: One crystal! Frost Hall is past Frost Ridge, up and to the right. Bombs from the cave can open cracked rock.";
+    return "Old Thistle says: Two crystals! The crystal gate in the Old Ruins will open for you now. The Shadow Tower waits beyond it.";
   }
   pickUp(t) {
     const here = () => this.setTile(this.x, this.y, ".");
@@ -558,7 +558,7 @@ var KeepGame = class extends GameBase {
     this.hearts = this.maxHearts;
     this.snd("fall");
     const start = this.area === "valley" ? this.start : { area: this.area, room: KEEP_DOORS[{ cave: "1", frost: "2", tower: "3" }[this.area]].room, x: 6, y: 7 };
-    this.say("You fainted! Old Fern's lantern brings you back. Your hearts are full again.", true);
+    this.say("You fainted! Old Thistle's lantern brings you back. Your hearts are full again.", true);
     this.enter(start.area, start.room, start.x, start.y, true);
   }
 };
@@ -568,7 +568,7 @@ var KeepGame = class extends GameBase {
 // B blue: 3 coins.  R red: lose 3.  L lucky.  U unlucky.  S shop.
 var PARTY_BOARD = "BBLBRBSBBUBBLBRBSBBUBRBB".split("");
 var PARTY_SPACE = { B: "blue space", R: "red space", L: "lucky space", U: "unlucky space", S: "shop" };
-var PARTY_PLAYERS = ["Juniper the fox", "Bramble the badger", "Coco the otter", "Nova the owl"];
+var PARTY_PLAYERS = ["Maple the raccoon", "Sprout the frog", "Tango the parrot", "Willow the deer"];
 var PARTY_GAMES = {
   quick: { name: "Quick Draw", how: "Wait for the bell, then press Space as fast as you can. Do not press too soon!" },
   echo: { name: "Echo Notes", how: "Listen to the notes. Then play them back: Up arrow for a high note, Down arrow for a low note." },
@@ -851,16 +851,16 @@ var PartyGame = class extends GameBase {
 };
 
 // ---- 3. Boulder Peak: a climbing game -----------------------------------------
-// Pip the marmot climbs five ledges, each 16 steps wide, to reach Pebble, the
-// little goat at the top right. Grumble the rock troll, at the top left,
+// Tuck the pika climbs five ledges, each 16 steps wide, to reach Dot, the
+// little goat at the top right. Rumbold the stone giant, at the top left,
 // rolls boulders. They roll along a ledge, drop off its end to the ledge
 // below, and roll back the other way. Sometimes they tumble down a ladder.
 var PEAK_W = 16, PEAK_LEDGES = 5;
 var PEAK_LEVELS = [
-  { name: "Pebble Hill", ladders: [[0, 13], [1, 3], [2, 12], [3, 4]], gems: [[1, 8], [3, 10]] },
+  { name: "Pinecone Hill", ladders: [[0, 13], [1, 3], [2, 12], [3, 4]], gems: [[1, 8], [3, 10]] },
   { name: "Granite Gorge", ladders: [[0, 10], [0, 14], [1, 2], [2, 9], [3, 5], [3, 12]], gems: [[0, 5], [2, 4], [3, 14]] },
   { name: "Thunder Cliffs", ladders: [[0, 7], [1, 1], [1, 11], [2, 14], [3, 3], [3, 9]], gems: [[1, 6], [2, 2], [4, 8]] },
-  { name: "Grumble's Summit", ladders: [[0, 14], [1, 6], [2, 1], [2, 13], [3, 8]], gems: [[0, 3], [2, 7], [3, 13], [4, 6]] }
+  { name: "Rumbold's Summit", ladders: [[0, 14], [1, 6], [2, 1], [2, 13], [3, 8]], gems: [[0, 3], [2, 7], [3, 13], [4, 6]] }
 ];
 // A ledge's boulders roll right on even ledges and left on odd ones (the top, 4, rolls right).
 var peakDir = f => (f % 2 === 0 ? 1 : -1);
@@ -874,8 +874,8 @@ var PeakGame = class extends GameBase {
     this.loadLevel(true);
   }
   intro() {
-    return "Boulder Peak. You are Pip the marmot. Grumble the rock troll has carried Pebble the goat to the top of the mountain. " +
-      "Climb the ladders to the top ledge and walk right to Pebble. Left and Right arrows walk. Up and Down climb a ladder. Space jumps over a boulder. " +
+    return "Boulder Peak. You are Tuck the pika. Rumbold the stone giant has carried Dot the baby yak to the top of the mountain. " +
+      "Climb the ladders to the top ledge and walk right to Dot. Left and Right arrows walk. Up and Down climb a ladder. Space jumps over a boulder. " +
       "A rumble from one side means a boulder is rolling toward you, and gets louder and higher as it comes. Two fast high beeps mean jump now! " +
       "L tells you where you are and where the ladders are.";
   }
@@ -898,7 +898,7 @@ var PeakGame = class extends GameBase {
     const down = this.L.ladders.filter(l => l[0] === this.ledge - 1).map(l => l[1] - this.x);
     const say = (list, w) => list.map(d => d === 0 ? w + " here" : w + " " + Math.abs(d) + (d > 0 ? " right" : " left")).join(", ");
     const bits = [];
-    if (this.ledge === PEAK_LEDGES - 1) bits.push("Pebble " + (PEAK_W - 1 - this.x) + " steps right");
+    if (this.ledge === PEAK_LEDGES - 1) bits.push("Dot " + (PEAK_W - 1 - this.x) + " steps right");
     if (up.length) bits.push(say(up, "ladder up"));
     if (down.length) bits.push(say(down, "ladder down"));
     return bits.join(". ");
@@ -958,12 +958,12 @@ var PeakGame = class extends GameBase {
   reachTop() {
     this.score += this.bonus;
     this.snd("rescue");
-    this.say("You reached Pebble! Bonus " + this.bonus + ". Score " + this.score + ".", true);
+    this.say("You reached Dot! Bonus " + this.bonus + ". Score " + this.score + ".", true);
     this.lvl++;
     if (this.lvl >= PEAK_LEVELS.length) {
       this.lvl = 0; this.loop++;
-      if (this.loop >= 2 && !this.opts.endless) { this.over = true; this.won = true; this.snd("win"); this.say("You climbed every mountain twice! Grumble gives up and goes home. You win with " + this.score + " points!", true); return; }
-      this.say("Grumble runs back to the first mountain. Round two, faster!", false);
+      if (this.loop >= 2 && !this.opts.endless) { this.over = true; this.won = true; this.snd("win"); this.say("You climbed every mountain twice! Rumbold gives up and goes home. You win with " + this.score + " points!", true); return; }
+      this.say("Rumbold runs back to the first mountain. Round two, faster!", false);
     }
     this.loadLevel(false);
   }
@@ -1062,8 +1062,8 @@ var PeakGame = class extends GameBase {
 };
 
 // ---- 4. Comet Run: a speed game ------------------------------------------------
-// Zip the jackrabbit races down a three-lane track. The track comes in rows;
-// Zip runs forward by itself, faster and faster.
+// Skye the swift races down a three-lane track. The track comes in rows;
+// Skye flies forward by itself, faster and faster.
 // spark: pick it up.  spike: jump (Up or Space).  bar: duck (Down).
 // wall: move to another lane.  spring: a big bounce for points.
 var COMET_ZONES = [
@@ -1083,7 +1083,7 @@ var CometGame = class extends GameBase {
     this.startZone(true);
   }
   intro() {
-    return "Comet Run. You are Zip the jackrabbit, the fastest runner in the sky. Race through three zones. " +
+    return "Comet Run. You are Skye the swift, the fastest flyer in the sky. Race through three zones. " +
       "Left and Right arrows change lanes. Up or Space jumps over spikes. Down ducks under low bars. Move to another lane to miss a wall. " +
       "Every thing on the track makes its own sound from its lane, left, middle or right, before you reach it. Pick up sparks: they guard you from one hit.";
   }
@@ -1152,7 +1152,7 @@ var CometGame = class extends GameBase {
     if (this.air > 0) { this.air -= dt; if (this.air <= 0) this.snd("land", LANE_PAN[this.lane], 0.5); }
     if (this.duck > 0) this.duck -= dt;
     if (this.safe > 0) this.safe -= dt;
-    // Footsteps, faster as Zip speeds up.
+    // Footsteps, faster as Skye speeds up.
     if (Math.floor(old) !== Math.floor(this.pos) && Math.floor(this.pos) % 2 === 0 && this.air <= 0) this.snd("run", LANE_PAN[this.lane], 0.25);
     for (let i = this.next; i < this.rows.length; i++) {
       const o = this.rows[i];
@@ -1219,12 +1219,12 @@ var CometGame = class extends GameBase {
 var GAMES = [
   { id: "keep", name: "Lantern Keep", kind: "Adventure", make: o => new KeepGame(o),
     desc: "Explore a valley and three dungeons, find keys and bombs, and beat the bosses to win back three crystals.",
-    keys: "Arrow keys: walk one step. Space: swing your sword. B: throw a bomb. W: what is next to you. L: look around. S: hearts and items." },
+    keys: "Arrow keys: walk one step. Space: swing your staff. B: throw a bomb. W: what is next to you. L: look around. S: hearts and items." },
   { id: "party", name: "Starfall Party", kind: "Party board game", make: o => new PartyGame(o),
     desc: "Up to four players roll dice, gather coins, buy stars, and play a sound game after every round.",
     keys: "Space: roll the dice. Y or N: answer yes or no. In sound games, use Space, the arrow keys and number keys. L: about the board. S: scores." },
   { id: "peak", name: "Boulder Peak", kind: "Climbing game", make: o => new PeakGame(o),
-    desc: "Climb ladders up the mountain and jump over the boulders Grumble the troll rolls down.",
+    desc: "Climb ladders up the mountain and jump over the boulders Rumbold the stone giant rolls down.",
     keys: "Left and Right: walk. Up and Down: climb a ladder. Space: jump. L: where am I. S: lives and score." },
   { id: "comet", name: "Comet Run", kind: "Speed game", make: o => new CometGame(o),
     desc: "Race down a three-lane sky track: jump spikes, duck bars, dodge walls, and gather sparks.",

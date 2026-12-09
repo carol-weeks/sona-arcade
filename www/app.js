@@ -115,7 +115,7 @@ function gamePage(info) {
     extra.push(select("People playing", [[1, "1 person"], [2, "2 people"], [3, "3 people"], [4, "4 people"]], S.humans, v => { S.humans = Number(v); save(); }));
     extra.push(select("Rounds", [[5, "5 rounds, short"], [10, "10 rounds"], [15, "15 rounds, long"]], S.rounds, v => { S.rounds = Number(v); save(); }));
   }
-  if (info.id === "keep") extra.push(check("Easy aim: the sword turns to a monster next to you", "easyAim"));
+  if (info.id === "keep") extra.push(check("Easy aim: the staff turns to a monster next to you", "easyAim"));
   if (info.id === "peak") extra.push(check("Ladder beacon: a soft ping from the nearest ladder up", "beacon"));
   const playB = button("Play " + info.name, () => start(info));
   page(info.name, [el("p", { textContent: info.kind + ". " + info.desc }), el("p", { textContent: "Keys: " + info.keys }), playB,
@@ -151,7 +151,7 @@ function start(which) {
   const pad = el("div", { className: "pad" });
   const btn = (t, a) => pad.append(button(t, () => act(a)));
   btn("Left", "left"); btn("Up", "up"); btn("Down", "down"); btn("Right", "right");
-  btn(info.id === "keep" ? "Sword" : info.id === "party" ? "Roll / OK" : "Jump", "act");
+  btn(info.id === "keep" ? "Staff" : info.id === "party" ? "Roll / OK" : "Jump", "act");
   if (info.id === "keep") btn("Bomb", "alt");
   if (info.id === "keep") btn("Next to me", "around");
   if (info.id === "party") { btn("Yes", "yes"); btn("No", "no"); }
@@ -242,13 +242,13 @@ const HELP_TEXT = `Four games in one app, for blind and sighted players. Every g
 
 Keys in every game: Escape or P pauses. L looks around. S tells the score. R repeats the last message. F1 tells the keys.
 
-LANTERN KEEP, an adventure. You are Wren, keeper of the valley lantern. Find the three crystals in Mossy Cave, Frost Hall and the Shadow Tower. Arrow keys walk one step. Space swings your sword the way you face. B throws a bomb, which opens cracked rock. W tells what is next to you. Monsters move each time you act. When you walk into a room you hear its name, its exits and what is in it, told in steps: "slime 3 right, 2 up".
+LANTERN KEEP, an adventure. You are Rowan the red panda, ranger of the valley lantern. Find the three crystals in Mossy Cave, Frost Hall and the Shadow Tower. Arrow keys walk one step. Space swings your staff the way you face. B throws a bomb, which opens cracked rock. W tells what is next to you. Monsters move each time you act. When you walk into a room you hear its name, its exits and what is in it, told in steps: "puddle blob 3 right, 2 up".
 
-STARFALL PARTY, a party board game for one to four people. The computer plays the rest of the four friends: Juniper the fox, Bramble the badger, Coco the otter and Nova the owl. Space rolls the dice. Y and N answer the shop and the star. Blue spaces give 3 coins, red spaces take 3. Buy a star for 20 coins when you reach it. After every round there is a sound game: Quick Draw (press Space when the bell rings), Echo Notes (Up for a high note, Down for a low one), Coin Count (count the coins, type the number, press Enter) and Star Catch (press Left, Up or Right for the side of the star). Most stars wins.
+STARFALL PARTY, a party board game for one to four people. The computer plays the rest of the four friends: Maple the raccoon, Sprout the frog, Tango the parrot and Willow the deer. Space rolls the dice. Y and N answer the shop and the star. Blue spaces give 3 coins, red spaces take 3. Buy a star for 20 coins when you reach it. After every round there is a sound game: Quick Draw (press Space when the bell rings), Echo Notes (Up for a high note, Down for a low one), Coin Count (count the coins, type the number, press Enter) and Star Catch (press Left, Up or Right for the side of the star). Most stars wins.
 
-BOULDER PEAK, a climbing game. You are Pip the marmot. Climb five ledges to Pebble the goat at the top right, while Grumble the troll rolls boulders. Left and Right walk. Up and Down climb a ladder. Space jumps. A rumble from one side means a boulder is coming; two quick high beeps mean jump now. The soft double ping comes from the side of the nearest ladder up.
+BOULDER PEAK, a climbing game. You are Tuck the pika. Climb five ledges to Dot the baby yak at the top right, while Rumbold the stone giant rolls boulders. Left and Right walk. Up and Down climb a ladder. Space jumps. A rumble from one side means a boulder is coming; two quick high beeps mean jump now. The soft double ping comes from the side of the nearest ladder up.
 
-COMET RUN, a speed game. You are Zip the jackrabbit. Race through three zones on a three-lane track. Left and Right change lanes. Up or Space jumps over spikes. Down ducks under low bars. Change lanes to miss a wall. Every thing makes its own sound from its lane before you reach it. Sparks guard you from one hit.
+COMET RUN, a speed game. You are Skye the swift. Race through three zones on a three-lane track. Left and Right change lanes. Up or Space jumps over spikes. Down ducks under low bars. Change lanes to miss a wall. Every thing makes its own sound from its lane before you reach it. Sparks guard you from one hit.
 
 Each game has "Learn the sounds" on its page. Sona Arcade Quest is free software under the GNU General Public License, version 3 or later. All characters, places and music are original.`;
 
