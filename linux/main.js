@@ -11,7 +11,7 @@ const System = imports.system;
 let Gst = null;
 try { imports.gi.versions.Gst = "1.0"; Gst = imports.gi.Gst; Gst.init(null); } catch (e) { Gst = null; }
 
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const APP_ID = "org.sona.Arcade";
 const NAME = "Sona Arcade";
 const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
@@ -29,7 +29,7 @@ const NS = (0, eval)(["games.js", "sounds.js", "draw.js"].map(f => readText(GLib
 const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "sona-arcade"]);
 const CONFIG = GLib.build_filenamev([CONFIG_DIR, "settings.json"]);
 const DEFAULTS = { speech: true, speakMenus: null, sounds: true, music: true, musicVolume: 35, contrast: false, large: false,
-  rate: 175, voices: true, ambient: true, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} };
+  rate: 175, board: 0, voices: true, ambient: true, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} };
 function screenReaderRunning() {
   try {
     const [, out] = GLib.spawn_command_line_sync("pgrep -f -i -c /linda-|orca");
@@ -157,7 +157,7 @@ headphones if you can.
 
 KEYS IN EVERY GAME
 Escape or P: pause, with the choice to go back to the menu.
-L: look around.   S: score and status.   R: repeat the last message.
+L: look around.   S: score and status.   Q: quests.   R: repeat the last message.
 F1: the keys for this game.   F2: speech on or off.   F3: sound effects on or off.
 F4: music on or off.   Control Q: quit.
 
@@ -232,7 +232,7 @@ version 3 or later. All characters, places and music are original.`;
 
 // ---- The window ----------------------------------------------------------------------
 const KEYMAP = { Left: "left", KP_Left: "left", Right: "right", KP_Right: "right", Up: "up", KP_Up: "up", Down: "down", KP_Down: "down",
-  space: "act", Return: "enter", KP_Enter: "enter", b: "alt", y: "yes", n: "no", l: "look", s: "status", w: "around", period: "wait" };
+  space: "act", Return: "enter", KP_Enter: "enter", b: "alt", y: "yes", n: "no", l: "look", s: "status", w: "around", q: "quests", period: "wait" };
 
 class Win {
   constructor(app) {
@@ -354,6 +354,7 @@ class Win {
     const extra = [];
     if (info.id === "party") {
       extra.push(this.combo("_People playing:", [[1, "1 person"], [2, "2 people"], [3, "3 people"], [4, "4 people"]], this.settings.humans, v => this.set("humans", Number(v))));
+      extra.push(this.combo("_Board:", [[0, "Moonlit Garden"], [1, "Frosty Pier: icy spaces slide you on"], [2, "Ember Picnic: steam vents"]], this.settings.board, v => this.set("board", Number(v))));
       extra.push(this.combo("_Rounds:", [[5, "5 rounds, short"], [10, "10 rounds"], [15, "15 rounds, long"]], this.settings.rounds, v => this.set("rounds", Number(v))));
     }
     if (info.id === "keep") extra.push(this.check("_Easy aim: the staff turns to a monster next to you", "easyAim"));
@@ -407,7 +408,7 @@ class Win {
   // -- playing
   start() {
     const info = this.info, s = this.settings;
-    this.game = info.make({ seed: Date.now() % 1000000, difficulty: s.difficulty, humans: s.humans, rounds: s.rounds, easyAim: s.easyAim, beacon: s.beacon, ambient: s.ambient });
+    this.game = info.make({ seed: Date.now() % 1000000, difficulty: s.difficulty, humans: s.humans, rounds: s.rounds, board: s.board, easyAim: s.easyAim, beacon: s.beacon, ambient: s.ambient });
     this.paused = false;
     this.area = new Gtk.DrawingArea({ can_focus: true, hexpand: true, vexpand: true });
     this.name(this.area, info.name, "Game screen. Press F1 for the keys.");
@@ -527,7 +528,7 @@ class Win {
 // A self-test for hidden screens: SONA_ARCADE_SELFTEST=<folder> plays each game
 // a little, saves a picture of it in the folder, and quits.
 function selfTest(w, dir) {
-  const plans = { keep: ["up", "up", "left", "act", "look", "around", "alt"], party: ["act"], peak: ["right", "right", "act", "look"], comet: ["left", "act", "down", "look"], maze: ["left", "up", "around", "look", "right"] };
+  const plans = { keep: ["up", "up", "left", "act", "look", "around", "quests", "alt"], party: ["act"], peak: ["right", "right", "act", "look"], comet: ["left", "act", "down", "look"], maze: ["left", "up", "around", "look", "quests", "right"] };
   let i = 0;
   const next = () => {
     if (i >= NS.GAMES.length) { w.settingsPage(); w.helpPage(); w.menu(); print("SELFTEST OK " + NS.GAMES.length + " games"); w.quit(); return false; }

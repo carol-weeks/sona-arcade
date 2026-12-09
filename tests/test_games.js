@@ -80,7 +80,7 @@ function plan(g, visited) {
 }
 function isGoal(g, a, r, x, y, grid, visited) {
   const t = grid[y][x];
-  if ("kbH$C".includes(t)) return true;
+  if ("kbH$Cwp".includes(t)) return true;
   if (t === "h" && g.hearts < g.maxHearts) return true;
   if (!visited.has(a + " " + r)) return true;
   if (!(a === g.area && r === g.roomId) && bossAlive(g, a, r)) return true;
@@ -98,6 +98,18 @@ function firstStep(seen, node, id, start) {
   let cur = node, step = null;
   while (id(cur) !== id(start)) { step = seen.get(id(cur)); cur = step.from; }
   return { dir: step.dir };
+}
+// The side quests: a bot that wins, then walks to Old Thistle, gets the rewards.
+{
+  const g = new G.KeepGame({ seed: 5, difficulty: "Easy" });
+  g.hasWick = true; g.pipSaved = true; g.gems = 6;
+  const hearts = g.maxHearts;
+  for (let i = 0; i < 3; i++) g.talk("thistle", g.sage());
+  if (!(g.wickDone && g.pipDone && g.gemDone && g.maxHearts === hearts + 1)) fail("Old Thistle's rewards");
+  if (!g.quests().includes("done")) fail("quests text");
+  // The wick and Pipkin are really in the dungeons.
+  const all = Object.values(G.KEEP_AREAS).flatMap(a => Object.values(a.rooms).flatMap(r => r.map)).join("");
+  if (!all.includes("w") || !all.includes("p") || (all.match(/\$/g) || []).length < 6) fail("side quest items in the maps");
 }
 let keepWins = 0;
 for (let s = 1; s <= 12; s++) {
@@ -137,10 +149,11 @@ for (let s = 1; s <= 30; s++) { const g = partyBot(s, 1 + (s % 4), [5, 10, 15][s
 console.log("Starfall Party: 30 parties ended, humans won", partyWins);
 
 // ---- Boulder Peak: a bot that climbs and jumps on the cue.
-function peakBot(seed, difficulty) {
+function peakBot(seed, difficulty, startLevel) {
   const g = new G.PeakGame({ seed, difficulty });
+  if (startLevel) { g.lvl = startLevel; g.loadLevel(false); g.stopAt = startLevel + 1; }
   let t = 0, cool = 0;
-  while (!g.over && t < 1500) {
+  while (!g.over && t < 1500 && !(g.stopAt && (g.lvl >= g.stopAt || g.loop > 0))) {
     t += 0.05; g.tick(0.05);
     const ev = g.take(); ev.forEach(e => { if (e.s) used.add(e.s); if (e.music) songs.add(e.music); if (e.who) speakers.add(e.who); });
     if (ev.some(e => e.s === "jump_now") && g.air <= 0) { g.press("act"); drain(g); continue; }
@@ -157,6 +170,19 @@ function peakBot(seed, difficulty) {
   }
   return g;
 }
+peakBot.start = (s, lv) => peakBot(s, "Easy", lv);
+// Each mountain on its own can be climbed.
+for (let lv = 0; lv < G.PEAK_LEVELS.length; lv++) {
+  let ok = false;
+  for (let s = 1; s <= 8 && !ok; s++) {
+    const real = G.PeakGame.prototype.loadLevel;
+    const g = peakBot.start(s, lv);
+    ok = g.lvl > lv || g.won || g.loop > 0;
+  }
+  if (!ok) fail("nobody could climb mountain " + (lv + 1) + ", " + G.PEAK_LEVELS[lv].name);
+}
+console.log("Boulder Peak: each of the", G.PEAK_LEVELS.length, "mountains was climbed");
+peakBot.start = (s, lv) => peakBot(s, "Easy", lv);
 let peakLevels = 0, peakWins = 0;
 for (let s = 1; s <= 20; s++) { const g = peakBot(s, ["Easy", "Normal", "Hard"][s % 3]); peakLevels += g.lvl + g.loop * 4; if (g.won) peakWins++; }
 console.log("Boulder Peak: 20 games, mountains climbed", peakLevels, "wins", peakWins);
@@ -171,8 +197,8 @@ function cometBot(seed, difficulty) {
     const sp = g.speedNow();
     const soon = g.rows.filter(o => !o.done && o.type !== "spark" && o.row > g.pos && (o.row - g.pos) / sp < 0.3);
     const mine = soon.filter(o => o.lane === g.lane);
-    if (mine.some(o => o.type === "wall")) {
-      const blocked = new Set(soon.filter(o => o.type === "wall").map(o => o.lane));
+    if (mine.some(o => o.type === "wall" || o.type === "bolt")) {
+      const blocked = new Set(soon.filter(o => o.type === "wall" || o.type === "bolt").map(o => o.lane));
       const to = [0, 1, 2].filter(l => !blocked.has(l)).sort((a, b) => Math.abs(a - g.lane) - Math.abs(b - g.lane))[0];
       while (to !== undefined && g.lane !== to) g.press(to < g.lane ? "left" : "right");
     } else if (mine.some(o => o.type === "spike") && g.air <= 0) g.press("act");
@@ -190,6 +216,8 @@ for (const m of G.MAZES) {
   const rows = m.map;
   if (rows.some(r => r.length !== rows[0].length)) fail("maze row sizes " + m.name);
   const g = new G.MazeGame({ seed: 1 }); g.grid = rows.map(r => r.split("")); g.H = rows.length; g.W = rows[0].length;
+  g.gates = []; rows.forEach((r, y) => [...r].forEach((t, x) => { if (t === "T") g.gates.push([x, y]); }));
+  if (g.gates.length !== 0 && g.gates.length !== 2) fail("gates must come in pairs " + m.name);
   const k = rows.findIndex(r => r.includes("K")), home = [rows[k].indexOf("K"), k];
   const d = g.dist(home[0], home[1], false);
   rows.forEach((r, y) => [...r].forEach((t, x) => { if ((t === "." || t === "o") && !d.has(x + "," + y)) fail("berry out of reach " + m.name + " " + x + "," + y); }));
@@ -222,7 +250,7 @@ function mazeBot(seed, difficulty) {
 let mazeCleared = 0, mazeWins = 0;
 for (let s = 1; s <= 15; s++) { const g = mazeBot(s, ["Easy", "Normal", "Hard"][s % 3]); mazeCleared += g.mazeN + g.loop * 3; if (g.won) mazeWins++; }
 console.log("Moonberry Maze: 15 games, mazes cleared", mazeCleared, "wins", mazeWins);
-if (mazeCleared < 8) fail("Moonberry Maze looks too hard or broken");
+if (mazeCleared < 15) fail("Moonberry Maze looks too hard or broken");
 
 // Random button pressing never breaks a game.
 for (const info of G.GAMES) for (let s = 1; s <= 5; s++) {

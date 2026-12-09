@@ -231,6 +231,24 @@ var SOUND_DEFS = (function () {
   d.amb_whoosh2 = () => m([[0, nz(0.9, 0.3, 0, 15, true, 61)], [0, t(400, 0.9, 0.05, "sine", 1, 900)]]);
   d.amb_cricket = () => m([0, 0.07, 0.14, 0.4, 0.47, 0.54].map(o => [o, t(4200, 0.04, 0.12, "sine", 30)]));
   d.amb_cricket2 = () => m([0, 0.09, 0.18].map(o => [o, t(3700, 0.05, 0.12, "sine", 30)]));
+  // Quests and new levels
+  d.voice_pipkin = () => arp([2794, 3322, 2794, 3729], 0.04, 0.05, 0.2, "sine", 35);
+  d.party_slide = () => m([[0, nz(0.5, 0.3, 0, 6, true, 70)], [0, t(1400, 0.5, 0.12, "sine", 3, 700)]]);
+  d.party_vent = () => m([[0, nz(0.8, 0.45, 0, 20, true, 71)], [0, t(120, 0.8, 0.15, "saw", 2, 300)]]);
+  d.rhythm_count = () => m([[0, nz(0.03, 0.4, 120, 1, false, 72)], [0, t(1600, 0.04, 0.25, "square", 50)]]);
+  d.rhythm_beat = () => m([[0, t(140, 0.18, 0.55, "sine", 14, 60)], [0, nz(0.05, 0.25, 60, 3, false, 73)]]);
+  d.rumble_fast = () => m([[0, nz(0.08, 0.5, 30, 8, false, 74)], [0, t(1900, 0.06, 0.18, "square", 30)]]);
+  d.extralife_peak = () => arp([784, 988, 1175, 1568, 1976], 0.07, 0.25, 0.22, "square", 9);
+  d.warn_gust = () => m([[0, nz(0.8, 0.45, 0, 25, true, 75)], [0, t(500, 0.8, 0.08, "sine", 1, 1100)]]);
+  d.gust_push = () => nz(0.35, 0.45, 0, 10, true, 76);
+  d.warn_bolt = () => m([0, 0.05, 0.11, 0.18, 0.22].map((o, i) => [o, nz(0.04, 0.45, 80, 1, false, 77 + i)]));
+  d.now_bolt = () => m([[0, nz(0.4, 0.7, 8, 1, false, 82)], [0, t(90, 0.4, 0.4, "saw", 6, 50)]]);
+  d.bubble = () => m([[0, t(500, 0.12, 0.3, "sine", 15, 1300)], [0.08, t(900, 0.1, 0.2, "sine", 18, 1800)]]);
+  d.warn_bubble = () => arp([700, 1000, 1400], 0.05, 0.06, 0.2, "sine", 25);
+  d.maze_gate = () => m([[0, t(400, 0.3, 0.25, "sine", 5, 1600)], [0.05, t(800, 0.3, 0.15, "sine", 5, 2400)]]);
+  d.maze_acorn = () => arp([1047, 1319, 1568, 2093, 2637], 0.06, 0.3, 0.22, "square", 8);
+  d.maze_acorn_here = () => arp([1568, 2093, 1568, 2093], 0.09, 0.12, 0.2, "tri", 12);
+  d.maze_acorn_gone = () => t(1568, 0.6, 0.2, "tri", 4, 400);
   return d;
 })();
 var SOUND_NAMES = Object.keys(SOUND_DEFS);
@@ -303,28 +321,29 @@ var makeMusic = function (name) {
 // "Learn the sounds": what each game's sounds mean.
 var SOUND_GUIDE = {
   keep: [["voice_rowan", "Rowan the red panda's voice."], ["voice_thistle", "Old Thistle the tortoise's hum."], ["voice_bogwhistle", "Bogwhistle the swamp newt."], ["voice_mothqueen", "The Ice Moth Queen."], ["voice_morrow", "Morrow the shadow dragon."],
-    ["amb_bird", "Birds in the valley."], ["amb_drip", "Water dripping in a dungeon."], ["step", "A footstep on the path. It comes from your side of the room."], ["step_grass", "A footstep in grass."], ["step_stone", "A footstep on a dungeon floor."],
+    ["voice_pipkin", "Pipkin the mouse."], ["amb_bird", "Birds in the valley."], ["amb_drip", "Water dripping in a dungeon."], ["step", "A footstep on the path. It comes from your side of the room."], ["step_grass", "A footstep in grass."], ["step_stone", "A footstep on a dungeon floor."],
     ["bump", "You bumped into a wall."], ["splash", "Water is in the way."], ["room", "You walked into a new room."], ["edge", "You are at an exit at the edge of the room."],
     ["growl_s", "A puddle blob is near. Louder means closer."], ["growl_v", "A flitter moth is near."], ["growl_g", "A thornling is near."], ["growl_boss", "The dungeon's boss is near."],
     ["swing", "Your staff swing missed."], ["hit", "Your staff hit a monster."], ["defeat", "A monster is gone."], ["ouch", "A monster hit you."],
     ["key", "You found a key."], ["unlock", "A locked door opens."], ["locked", "Locked. You need a key, or something else."], ["bomb", "A bomb goes off."], ["secret", "A secret way opened."],
     ["heart", "A heart fills up your hearts."], ["gem", "A gem, 50 points."], ["crystal", "A crystal!"]],
-  party: [["voice_maple", "Maple the raccoon's chitter."], ["voice_sprout", "Sprout the frog's croak."], ["voice_tango", "Tango the parrot's squawk."], ["voice_willow", "Willow the deer's soft call."], ["amb_cheer", "The crowd cheers."], ["turn", "A new player's turn."], ["dice", "The dice roll."], ["hop_6", "A hop from space to space. The notes go down as you near the end of your move."],
+  party: [["voice_maple", "Maple the raccoon's chitter."], ["voice_sprout", "Sprout the frog's croak."], ["voice_tango", "Tango the parrot's squawk."], ["voice_willow", "Willow the deer's soft call."], ["amb_cheer", "The crowd cheers."], ["party_slide", "An icy space: sliding on."], ["party_vent", "A steam vent."], ["rhythm_count", "Rhythm Tap: a count-in click. Wait."], ["rhythm_beat", "Rhythm Tap: a drum beat. Press Space with it."], ["turn", "A new player's turn."], ["dice", "The dice roll."], ["hop_6", "A hop from space to space. The notes go down as you near the end of your move."],
     ["coins", "Coins gained."], ["lose_coins", "Coins lost."], ["lucky", "A lucky space."], ["unlucky", "An unlucky space."], ["star_here", "You reached the star."], ["star_get", "You got a star!"],
     ["minigame", "Time for a sound game."], ["bell", "Quick Draw: the bell. Press Space now!"], ["note_high", "Echo Notes: a high note. Press Up."], ["note_low", "Echo Notes: a low note. Press Down."],
     ["coin_drop", "Coin Count: one coin. Count them."], ["twinkle", "Star Catch: a star. Press the arrow for its side."], ["catch", "You caught it."], ["miss", "Missed."]],
   peak: [["voice_tuck", "Tuck the pika's squeak."], ["voice_dot", "Dot the baby yak's call."], ["voice_rumbold", "Rumbold the stone giant's rumble."], ["amb_wind", "Wind on the mountain."], ["step_0", "A footstep. Higher ledges have higher footsteps."], ["ladder_up", "A ladder up is here. Press Up."], ["ladder_down", "A ladder down is here."],
     ["beacon", "The ladder beacon: the nearest ladder up is on this side. Louder means closer."], ["beacon_here", "You are standing at a ladder up."], ["climb_3", "Climbing a rung."],
-    ["throw", "Rumbold the stone giant throws a boulder."], ["rumble_5", "A boulder is rolling toward you, still far."], ["rumble_2", "A boulder is close!"], ["jump_now", "Jump now! Press Space."],
+    ["throw", "Rumbold the stone giant throws a boulder."], ["rumble_5", "A boulder is rolling toward you, still far."], ["rumble_2", "A boulder is close!"], ["rumble_fast", "A fast boulder is rolling toward you: jump sooner!"], ["extralife_peak", "Gem quest done."], ["jump_now", "Jump now! Press Space."],
     ["over", "You jumped over a boulder."], ["thud", "A boulder dropped onto your ledge."], ["tumble", "A boulder tumbles down a ladder."], ["crash", "A boulder hit you."], ["gem", "A gem, 50 points."]],
   comet: [["voice_skye", "Skye the swift's cry."], ["amb_whoosh", "Rushing air."], ["run", "Skye's wingbeats."], ["swish", "You changed lanes."], ["warn_spark", "Sparks ahead. Go to their side to pick them up."], ["spark", "You picked up a spark."],
     ["warn_spike", "Spikes ahead in that lane."], ["now_spike", "Spikes right in front of you: jump now!"], ["warn_bar", "A low bar ahead."], ["now_bar", "Low bar in front of you: duck now!"],
-    ["warn_wall", "A wall ahead in that lane."], ["now_wall", "A wall in front of you: change lanes now!"], ["warn_spring", "A spring ahead. Run onto it for a big bounce."],
+    ["warn_wall", "A wall ahead in that lane."], ["now_wall", "A wall in front of you: change lanes now!"], ["warn_spring", "A spring ahead. Run onto it for a big bounce."], ["bubble", "A bubble: 3 sparks."], ["warn_bolt", "A crackle: lightning will strike that lane. Get out of it!"], ["now_bolt", "Lightning strikes!"],
+    ["warn_gust", "A gust of wind is coming from this side. It will push you one lane."], ["gust_push", "The gust pushed you."],
     ["cleared", "You cleared the spikes."], ["lose_sparks", "Hit! You lost your sparks but kept your life."], ["crash", "Hit! You lost a life."]],
   maze: [["voice_kip", "Kip the hamster's squeak."], ["amb_cricket", "Crickets in the garden."], ["maze_berry", "Kip eats a glowberry."], ["bump", "A hedge: Kip stops."], ["maze_open_left", "A tick on the left: you can go left."], ["maze_open_right", "A tick on the right: you can go right."],
     ["maze_open_up", "A high tick: you can go up."], ["maze_open_down", "A low tick: you can go down."], ["maze_beacon_left", "The berry beacon: the nearest berry is this way. High means up, low means down."],
     ["maze_chirp_0", "Snip's chirp."], ["maze_chirp_1", "Clatter's clicks."], ["maze_chirp_2", "Bumble's buzz."], ["maze_chirp_3", "Whirr's whistle."],
-    ["maze_near", "Danger! A beetle is very close, on this side."], ["maze_sunseed", "A sunseed: the beetles get sleepy."], ["maze_snore", "A sleepy beetle. Go and shoo it!"],
+    ["maze_near", "Danger! A beetle is very close, on this side."], ["maze_sunseed", "A sunseed: the beetles get sleepy."], ["maze_gate", "A magic gate carried Kip to the other side."], ["maze_acorn_here", "The golden acorn is waiting, on this side."], ["maze_acorn", "Kip ate the golden acorn!"], ["maze_snore", "A sleepy beetle. Go and shoo it!"],
     ["maze_waking", "The beetles are waking up!"], ["maze_shoo", "You shooed a beetle home."], ["maze_caught", "A beetle caught Kip."]]
 };
 

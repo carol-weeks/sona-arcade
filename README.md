@@ -20,6 +20,22 @@ GTK 3), Android and Windows.
 All characters, places, pictures, sounds and music are original and were made for this
 app. The music and sound effects are made by the app itself from simple waves.
 
+## Quests and levels
+
+Press Q in any game to hear your quests.
+
+* Lantern Keep: side quests from Old Thistle: find his lost lantern wick, rescue
+  Pipkin the mouse, and collect six gems. Each brings a reward.
+* Starfall Party: three boards (Moonlit Garden, Frosty Pier with icy spaces, Ember
+  Picnic with steam vents), five sound games including Rhythm Tap, and bonus stars at
+  the end for the sound game champion, the coin collector and the luckiest friend.
+* Boulder Peak: eight mountains. The last four have fast boulders and double throws.
+  Every mountain has a gem quest.
+* Comet Run: six zones, with bubbles, lightning and gusts of wind in the new ones. Each
+  zone has a spark quest.
+* Moonberry Maze: six gardens. The new ones have magic gates at the sides, and every
+  garden has a golden acorn quest.
+
 ## Made to be played by ear
 
 * Every game speaks: rooms and what is in them, whose turn it is, what just happened.

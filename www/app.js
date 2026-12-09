@@ -11,7 +11,7 @@ const store = {
 };
 const readerOn = () => !!(native && native.isScreenReaderOn && native.isScreenReaderOn());
 const S = Object.assign({ speech: true, sounds: true, music: true, musicVolume: 35, rate: 1, contrast: false, big: false,
-  voices: true, ambient: true, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} }, store.get("settings", {}));
+  board: 0, voices: true, ambient: true, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} }, store.get("settings", {}));
 const save = () => store.set("settings", S);
 
 // ---- Speech: the device's voice for game messages; the status line for screen readers.
@@ -118,6 +118,7 @@ function gamePage(info) {
   const extra = [];
   if (info.id === "party") {
     extra.push(select("People playing", [[1, "1 person"], [2, "2 people"], [3, "3 people"], [4, "4 people"]], S.humans, v => { S.humans = Number(v); save(); }));
+    extra.push(select("Board", [[0, "Moonlit Garden"], [1, "Frosty Pier: icy spaces slide you on"], [2, "Ember Picnic: steam vents"]], S.board, v => { S.board = Number(v); save(); }));
     extra.push(select("Rounds", [[5, "5 rounds, short"], [10, "10 rounds"], [15, "15 rounds, long"]], S.rounds, v => { S.rounds = Number(v); save(); }));
   }
   if (info.id === "keep") extra.push(check("Easy aim: the staff turns to a monster next to you", "easyAim"));
@@ -154,7 +155,7 @@ let game = null, info = null, canvas = null, raf = 0, lastT = 0, paused = false,
 function stopGame() { if (raf) cancelAnimationFrame(raf); raf = 0; game = null; if (native && native.keepAwake) native.keepAwake(false); }
 function start(which) {
   info = which;
-  const g = info.make({ seed: Date.now() % 1000000, difficulty: S.difficulty, humans: S.humans, rounds: S.rounds, easyAim: S.easyAim, beacon: S.beacon, ambient: S.ambient });
+  const g = info.make({ seed: Date.now() % 1000000, difficulty: S.difficulty, humans: S.humans, rounds: S.rounds, board: S.board, easyAim: S.easyAim, beacon: S.beacon, ambient: S.ambient });
   canvas = el("canvas", { role: "img", "aria-label": info.name + " game screen" });
   const pad = el("div", { className: "pad" });
   const btn = (t, a) => pad.append(button(t, () => act(a)));
@@ -164,7 +165,7 @@ function start(which) {
   if (info.id === "keep") btn("Next to me", "around");
   if (info.id === "maze") btn("Open ways", "around");
   if (info.id === "party") { btn("Yes", "yes"); btn("No", "no"); }
-  btn("Look", "look"); btn("Status", "status"); btn("Repeat", "repeat");
+  btn("Look", "look"); btn("Status", "status"); btn("Quests", "quests"); btn("Repeat", "repeat");
   pad.append(button("Pause", pause));
   page(info.name, [canvas, pad], canvas, pause);
   canvas.tabIndex = 0;
@@ -231,7 +232,7 @@ function pause() {
   resume.focus();
   say("Paused.", true);
 }
-const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "act", Enter: "enter", b: "alt", y: "yes", n: "no", l: "look", s: "status", w: "around", ".": "wait", r: "repeat" };
+const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "act", Enter: "enter", b: "alt", y: "yes", n: "no", l: "look", s: "status", w: "around", q: "quests", ".": "wait", r: "repeat" };
 addEventListener("keydown", e => {
   if (!game || paused || !document.activeElement || document.activeElement.tagName === "SELECT") return;
   if (e.key === "Escape" || e.key === "p") { e.preventDefault(); pause(); return; }
@@ -250,7 +251,7 @@ window.appPause = () => { if (game && !paused) pause(); stopMusic(); song = null
 
 const HELP_TEXT = `Five games in one app, for blind and sighted players. Every game talks, and its sounds come from the left or the right to show where things are. Use headphones if you can. On a phone, use the big buttons under the game. With a keyboard, use the arrow keys and Space.
 
-Keys in every game: Escape or P pauses. L looks around. S tells the score. R repeats the last message. F1 tells the keys.
+Keys in every game: Escape or P pauses. L looks around. S tells the score. Q tells your quests. R repeats the last message. F1 tells the keys.
 
 LANTERN KEEP, an adventure. You are Rowan the red panda, ranger of the valley lantern. Find the three crystals in Mossy Cave, Frost Hall and the Shadow Tower. Arrow keys walk one step. Space swings your staff the way you face. B throws a bomb, which opens cracked rock. W tells what is next to you. Monsters move each time you act. When you walk into a room you hear its name, its exits and what is in it, told in steps: "puddle blob 3 right, 2 up".
 

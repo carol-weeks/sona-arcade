@@ -95,12 +95,12 @@ function drawKeep(g, pen, w, h, P) {
 
 var PARTY_COLORS = ["red", "goldBrown", "blue", "purple"];
 function drawParty(g, pen, w, h, P) {
-  hud(pen, w, "Round " + g.round + " of " + g.rounds + "   " + g.players.map(p => p.short + " " + p.stars + "★ " + p.coins + "c").join("   "), P);
-  const n = PARTY_BOARD.length, cx = w / 2, cy = 40 + (h - 40) / 2, R = Math.min(w, h - 40) * 0.4, s = Math.max(12, R * 0.12);
-  const col = { B: P.blue, R: P.red, L: P.green, U: P.purple, S: P.gold };
+  hud(pen, w, g.boardInfo.name + "   Round " + g.round + " of " + g.rounds + "   " + g.players.map(p => p.short + " " + p.stars + "★ " + p.coins + "c").join("   "), P);
+  const n = g.board.length, cx = w / 2, cy = 40 + (h - 40) / 2, R = Math.min(w, h - 40) * 0.4, s = Math.max(12, R * 0.12);
+  const col = { B: P.blue, R: P.red, L: P.green, U: P.purple, S: P.gold, I: [0.75, 0.95, 1], V: [1, 0.5, 0.1] };
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + i / n * Math.PI * 2, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
-    pen.circle(x, y, s, col[PARTY_BOARD[i]]);
+    pen.circle(x, y, s, col[g.board[i]]);
     if (i === g.star) { pen.circle(x, y, s * 0.7, P.light); pen.text("★", x, y + s * 0.35, s, P.dark, "center"); }
     if (i === 0) pen.text("Start", x, y - s - 4, s * 0.8, P.text, "center");
   }
@@ -173,6 +173,9 @@ function drawComet(g, pen, w, h, P) {
     else if (o.type === "spike") pen.poly([[x - lw * 0.3, y + rowH * 0.3], [x, y - rowH * 0.4], [x + lw * 0.3, y + rowH * 0.3]], col.spike);
     else if (o.type === "bar") pen.rect(x - lw * 0.45, y - rowH * 0.5, lw * 0.9, rowH * 0.25, col.bar);
     else if (o.type === "wall") pen.rect(x - lw * 0.4, y - rowH * 0.6, lw * 0.8, rowH * 0.9, col.wall);
+    else if (o.type === "bubble") { pen.circle(x, y, rowH * 0.35, [0.5, 0.85, 1]); pen.circle(x - rowH * 0.1, y - rowH * 0.1, rowH * 0.08, P.white); }
+    else if (o.type === "bolt") pen.poly([[x - lw * 0.1, y - rowH * 0.7], [x + lw * 0.15, y - rowH * 0.1], [x, y - rowH * 0.1], [x + lw * 0.1, y + rowH * 0.5], [x - lw * 0.15, y], [x, y]], P.gold);
+    else if (o.type === "gust") { for (let l = 0; l < 3; l++) pen.line(l * lw + lw * 0.2, y, l * lw + lw * 0.8, y + o.push * 6, P.white, 2); }
     else pen.rect(x - lw * 0.2, y - rowH * 0.1, lw * 0.4, rowH * 0.3, col.spring);
   }
   const x = g.lane * lw + lw / 2, up = g.air > 0 ? rowH * 0.8 : 0, low = g.duck > 0 ? 0.6 : 1;
@@ -197,7 +200,9 @@ function drawMaze(g, pen, w, h, P) {
     else if (t === ".") pen.circle(cx, cy, s * 0.11, P.purple);
     else if (t === "o") { pen.circle(cx, cy, s * 0.25, P.gold); pen.circle(cx, cy, s * 0.12, P.light); }
     else if (t === "-") pen.rect(X, cy - 2, s, 4, P.white);
+    else if (t === "T") { pen.circle(cx, cy, s * 0.4, P.purple); pen.circle(cx, cy, s * 0.25, P.bg); pen.circle(cx, cy, s * 0.12, P.light); }
   }
+  if (g.acorn) { const ax = ox + g.acorn[0] * s + s / 2, ay = top + g.acorn[1] * s + s / 2; pen.circle(ax, ay + s * 0.08, s * 0.25, P.gold); pen.rect(ax - s * 0.25, ay - s * 0.2, s * 0.5, s * 0.15, [0.5, 0.3, 0.1]); }
   const colors = [[0.9, 0.25, 0.2], [0.2, 0.75, 0.85], [0.95, 0.6, 0.15], [0.7, 0.4, 0.95]];
   for (const e of g.beetles) {
     const cx = ox + e.x * s + s / 2, cy = top + e.y * s + s / 2;

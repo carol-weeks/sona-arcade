@@ -51,7 +51,8 @@ var CHARACTERS = {
   rumbold: { name: "Rumbold", pitch: -90, rate: 0.75, call: "voice_rumbold" },
   dot: { name: "Dot", pitch: 85, rate: 1.0, call: "voice_dot" },
   skye: { name: "Skye", pitch: 40, rate: 1.25, call: "voice_skye" },
-  kip: { name: "Kip", pitch: 75, rate: 1.1, call: "voice_kip" }
+  kip: { name: "Kip", pitch: 75, rate: 1.1, call: "voice_kip" },
+  pipkin: { name: "Pipkin", pitch: 95, rate: 1.2, call: "voice_pipkin" }
 };
 
 var GameBase = class {
@@ -78,6 +79,7 @@ var GameBase = class {
   take() { const e = this.events; this.events = []; return e; }
   tick(_dt) { }
   release(_action) { }
+  quests() { return "No quests in this game."; }
 };
 
 // ---- 1. Lantern Keep: an adventure ---------------------------------------------
@@ -170,7 +172,7 @@ var KEEP_AREAS = {
         "#############",
         "#....s......#",
         "#.####.####.#",
-        "#.#.......#.#",
+        "#.#....p..#.#",
         "..#...k...#.#",
         "#.#.......#.#",
         "#.##.###.##.#",
@@ -182,7 +184,7 @@ var KEEP_AREAS = {
         "#...v...#.k.#",
         "#.......#...#",
         "#..g........D",
-        "#...........#",
+        "#.....$.....#",
         "#.##....##..#",
         "#...........#",
         "######.######"] },
@@ -207,7 +209,7 @@ var KEEP_AREAS = {
         "#........c..#",
         "#....k...####",
         "#...........D",
-        "#..v........#",
+        "#..v.....w..#",
         "#...........#",
         "#...........#",
         "######<######"] },
@@ -307,7 +309,7 @@ var KEEP_TILES = {
   "#": "wall", "~": "water", "c": "cracked rock", "D": "locked door", "=": "crystal gate",
   "1": "the door to Mossy Cave", "2": "the door to Frost Hall", "3": "the door to the Shadow Tower",
   "<": "the way out", "k": "a key", "b": "bombs", "h": "a heart", "H": "a heart container",
-  "$": "a gem", "i": "a sign", "o": "Old Thistle the tortoise", "C": "a crystal"
+  "$": "a gem", "w": "Old Thistle's lantern wick", "p": "Pipkin the mouse", "i": "a sign", "o": "Old Thistle the tortoise", "C": "a crystal"
 };
 var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 var DIR_WORD = { up: "north", down: "south", left: "west", right: "east" };
@@ -390,7 +392,7 @@ var KeepGame = class extends GameBase {
     for (let y = 0; y < this.H; y++)
       for (let x = 0; x < this.W; x++) {
         const t = this.grid[y][x];
-        if ("kbhH$io123C=c<".includes(t) || (t === "D" && x > 0 && x < 12 && y > 0 && y < 8))
+        if ("kbhH$wpio123C=c<".includes(t) || (t === "D" && x > 0 && x < 12 && y > 0 && y < 8))
           list.push({ what: KEEP_TILES[t], x, y });
       }
     for (const m of this.monsters) list.push({ what: this.monsterName(m), x: m.x, y: m.y, monster: true });
@@ -434,6 +436,7 @@ var KeepGame = class extends GameBase {
     if (a === "look") { this.say(this.look(), true); return; }
     if (a === "around") { this.say(this.around(), true); return; }
     if (a === "status") { this.say(this.statusText(), true); return; }
+    if (a === "quests") { this.say(this.quests(), true); return; }
     if (DIRS[a]) { this.facing = a; this.step(a); return; }
     if (a === "act") { this.swing(); return; }
     if (a === "alt") { this.bomb(); return; }
@@ -470,7 +473,33 @@ var KeepGame = class extends GameBase {
     if (nx === 0 || ny === 0 || nx === 12 || ny === 8) { this.snd("edge", this.pan(nx), 0.5); }
     this.monstersTurn();
   }
+  quests() {
+    const q = [];
+    q.push("Main quest: find the three crystals. You have " + this.crystals + ".");
+    q.push(this.wickDone ? "The lost wick: done." : this.hasWick ? "The lost wick: you have it. Bring it to Old Thistle in Home Meadow." : "The lost wick: Old Thistle lost his lantern wick somewhere cold. Find it.");
+    q.push(this.pipDone ? "Pipkin the mouse: done." : this.pipSaved ? "Pipkin the mouse: you found him. Tell Old Thistle." : "Pipkin the mouse: Old Thistle's young friend is lost in Mossy Cave. Find him.");
+    q.push(this.gemDone ? "Six gems: done." : "Six gems: bring Old Thistle 6 gems. You have " + this.gems + ".");
+    return q.join(" ");
+  }
+  // Old Thistle rewards finished side quests first, then gives advice.
+  sageReward() {
+    if (this.hasWick && !this.wickDone) {
+      this.wickDone = true; this.maxHearts++; this.hearts = this.maxHearts; this.score += 300; this.snd("heart_container");
+      return "My lantern wick! Thank you, Rowan. Take this heart container. You now have " + this.maxHearts + " hearts.";
+    }
+    if (this.pipSaved && !this.pipDone) {
+      this.pipDone = true; this.bombs = Math.min(9, this.bombs + 5); this.score += 300; this.snd("item");
+      return "Pipkin is home safe! Here are 5 bombs for you.";
+    }
+    if (this.gems >= 6 && !this.gemDone) {
+      this.gemDone = true; this.score += 1000; this.keys++; this.snd("key");
+      return "Six shining gems! Take 1000 points and a spare key.";
+    }
+    return null;
+  }
   sage() {
+    const reward = this.sageReward();
+    if (reward) return reward;
     if (this.crystals === 0) return "Hello, Rowan. Mossy Cave is up and to the left. Use keys on locked doors, and swing your staff with Space. Good luck!";
     if (this.crystals === 1) return "One crystal! Frost Hall is past Frost Ridge, up and to the right. Bombs from the cave can open cracked rock.";
     return "Two crystals! The crystal gate in the Old Ruins will open for you now. The Shadow Tower waits beyond it.";
@@ -481,7 +510,9 @@ var KeepGame = class extends GameBase {
     else if (t === "b") { this.bombs = Math.min(9, this.bombs + 3); here(); this.snd("item"); this.say("You found 3 bombs. Press B to throw one the way you face.", true); }
     else if (t === "h") { here(); this.hearts = this.maxHearts; this.snd("heart"); this.say("A heart. Your hearts are full: " + this.hearts + ".", true); }
     else if (t === "H") { here(); this.maxHearts++; this.hearts = this.maxHearts; this.snd("heart_container"); this.say("A heart container! You now have " + this.maxHearts + " hearts.", true); }
-    else if (t === "$") { here(); this.gems++; this.score += 50; this.snd("gem"); this.say("A gem. 50 points.", true); }
+    else if (t === "$") { here(); this.gems++; this.score += 50; this.snd("gem"); this.say("A gem. 50 points. You have " + this.gems + (this.gemDone ? "." : " of 6 for Old Thistle."), true); }
+    else if (t === "w") { here(); this.hasWick = true; this.snd("item"); this.say("You found Old Thistle's lantern wick! Bring it to him in Home Meadow.", true); }
+    else if (t === "p") { here(); this.pipSaved = true; this.score += 100; this.snd("heart"); this.talk("pipkin", "Rowan! You found me! I'll run straight home to Old Thistle!", true); }
     else if (t === "C") {
       here(); this.crystals++; this.score += 500; this.hearts = this.maxHearts;
       this.snd("crystal");
@@ -615,7 +646,13 @@ var KeepGame = class extends GameBase {
 // Four friends go round the Moonlit Garden board, gather coins and buy stars.
 // B blue: 3 coins.  R red: lose 3.  L lucky.  U unlucky.  S shop.
 var PARTY_BOARD = "BBLBRBSBBUBBLBRBSBBUBRBB".split("");
-var PARTY_SPACE = { B: "blue space", R: "red space", L: "lucky space", U: "unlucky space", S: "shop" };
+var PARTY_SPACE = { B: "blue space", R: "red space", L: "lucky space", U: "unlucky space", S: "shop", I: "icy space", V: "steam vent" };
+// Three boards. I: an icy space slides you 3 spaces on.  V: a steam vent blows you on, or burns coins.
+var PARTY_BOARDS = [
+  { name: "Moonlit Garden", spaces: PARTY_BOARD.join("") },
+  { name: "Frosty Pier", spaces: "BBIBRBSBIBBLBIRBBSBIBUBBRBI" },
+  { name: "Ember Picnic", spaces: "BBVBRBSBLBVBBUBRVBSBBLBVRBBUB" }
+];
 var PARTY_PLAYERS = ["Maple the raccoon", "Sprout the frog", "Tango the parrot", "Willow the deer"];
 var PARTY_IDS = ["maple", "sprout", "tango", "willow"];
 var PARTY_LINES = {
@@ -628,6 +665,7 @@ var PARTY_GAMES = {
   quick: { name: "Quick Draw", how: "Wait for the bell, then press Space as fast as you can. Do not press too soon!" },
   echo: { name: "Echo Notes", how: "Listen to the notes. Then play them back: Up arrow for a high note, Down arrow for a low note." },
   count: { name: "Coin Count", how: "Count the coins as they drop. Then type how many, and press Enter. Up and Down arrows also change the number." },
+  rhythm: { name: "Rhythm Tap", how: "Two clicks count you in. Then a drum plays six steady beats: press Space on every beat." },
   catch: { name: "Star Catch", how: "A star twinkles on the left, in the middle, or on the right. Press Left, Up or Right arrow to catch it before it fades." }
 };
 var STAR_PRICE = 20;
@@ -639,7 +677,9 @@ var PartyGame = class extends GameBase {
     this.humans = Math.max(1, Math.min(4, this.opts.humans || 1));
     this.rounds = this.opts.rounds || 10;
     this.round = 1;
-    this.players = PARTY_PLAYERS.map((name, i) => ({ name, id: PARTY_IDS[i], short: name.split(" ")[0], human: i < this.humans, pos: 0, coins: 10, stars: 0, item: null }));
+    this.boardInfo = PARTY_BOARDS[this.opts.board || 0] || PARTY_BOARDS[0];
+    this.board = this.boardInfo.spaces.split("");
+    this.players = PARTY_PLAYERS.map((name, i) => ({ name, id: PARTY_IDS[i], short: name.split(" ")[0], human: i < this.humans, pos: 0, coins: 10, stars: 0, item: null, wins: 0, earned: 0, luck: 0 }));
     this.cur = 0;
     this.star = this.newStar();
     this.phase = "start"; this.wait = 0.3;
@@ -647,31 +687,40 @@ var PartyGame = class extends GameBase {
     this.prompt = null;
   }
   intro() {
-    return "Starfall Party. " + plural(this.humans, "player") + " and " + (4 - this.humans) + " computer friends race around the Moonlit Garden for " + this.rounds + " rounds. " +
+    return "Starfall Party, on the " + this.boardInfo.name + " board. " + plural(this.humans, "player") + " and " + (4 - this.humans) + " computer friends race around the Moonlit Garden for " + this.rounds + " rounds. " +
       "Land on blue spaces for coins, and buy a star for " + STAR_PRICE + " coins when you pass it. After each round, everyone plays a sound game. Most stars wins. " +
-      "Press Space to roll. L tells you about the board, S tells you the scores.";
+      "At the end there are bonus stars for the best sound game player, the biggest coin collector and the luckiest friend. " +
+      "Press Space to roll. L tells you about the board, S tells you the scores, Q tells you the bonus star quests.";
   }
   get p() { return this.players[this.cur]; }
   newStar() {
-    const blue = PARTY_BOARD.map((t, i) => t === "B" ? i : -1).filter(i => i >= 0 && i !== this.star && !(this.players || []).some(p => p.pos === i));
+    const blue = this.board.map((t, i) => t === "B" ? i : -1).filter(i => i >= 0 && i !== this.star && !(this.players || []).some(p => p.pos === i));
     return this.rng.pick(blue);
   }
-  pan(i) { return Math.sin(i / PARTY_BOARD.length * Math.PI * 2) * 0.8; }
+  pan(i) { return Math.sin(i / this.board.length * Math.PI * 2) * 0.8; }
   scores() {
     return this.players.map(p => p.short + ": " + plural(p.stars, "star") + ", " + plural(p.coins, "coin")).join(". ") + ".";
   }
+  quests() {
+    const lead = (key, what) => {
+      const best = Math.max(...this.players.map(p => p[key]));
+      return what + ": " + (best > 0 ? this.players.filter(p => p[key] === best).map(p => p.short).join(" and ") + " lead with " + best : "nobody yet");
+    };
+    return "Bonus stars at the end of the party. " + [lead("wins", "Sound game champion"), lead("earned", "Coin collector"), lead("luck", "Luckiest friend")].join(". ") + ".";
+  }
   status() { return "Round " + this.round + " of " + this.rounds + ". " + this.scores(); }
   look() {
-    const p = this.p, ahead = (this.star - p.pos + PARTY_BOARD.length) % PARTY_BOARD.length;
+    const p = this.p, ahead = (this.star - p.pos + this.board.length) % this.board.length;
     const next = [];
-    for (let i = 1; i <= 6; i++) next.push(PARTY_SPACE[PARTY_BOARD[(p.pos + i) % PARTY_BOARD.length]]);
-    return p.name + " is on space " + (p.pos + 1) + " of " + PARTY_BOARD.length + ", a " + PARTY_SPACE[PARTY_BOARD[p.pos]] + ". The star is " + (ahead ? plural(ahead, "space") + " ahead" : "right here") +
+    for (let i = 1; i <= 6; i++) next.push(PARTY_SPACE[this.board[(p.pos + i) % this.board.length]]);
+    return p.name + " is on space " + (p.pos + 1) + " of " + this.board.length + ", a " + PARTY_SPACE[this.board[p.pos]] + ". The star is " + (ahead ? plural(ahead, "space") + " ahead" : "right here") +
       ". The next six spaces: " + next.join(", ") + "." + (p.item ? " You hold a double dice." : "");
   }
   press(a) {
     if (this.over) return;
     if (a === "look") { this.say(this.look(), true); return; }
     if (a === "status") { this.say(this.status(), true); return; }
+    if (a === "quests") { this.say(this.quests(), true); return; }
     if (this.mini) { this.miniPress(a); return; }
     if (this.prompt && this.p.human) {
       if (a === "yes" || a === "act") this.answer(true);
@@ -713,9 +762,9 @@ var PartyGame = class extends GameBase {
   }
   moveStep() {
     const p = this.p;
-    p.pos = (p.pos + 1) % PARTY_BOARD.length;
+    p.pos = (p.pos + 1) % this.board.length;
     this.left--;
-    if (p.pos === 0) { p.coins += 5; this.snd("coins"); this.say("Passed the start. 5 coins.", false); }
+    if (p.pos === 0) { p.coins += 5; p.earned += 5; this.snd("coins"); this.say("Passed the start. 5 coins.", false); }
     this.snd("hop_" + Math.min(12, this.left), this.pan(p.pos), 0.8);
     this.wait = 0.3;
     if (p.pos === this.star) { this.offerStar(); return; }
@@ -752,12 +801,21 @@ var PartyGame = class extends GameBase {
     pr.done(yes);
   }
   land(late) {
-    const p = this.p, t = PARTY_BOARD[p.pos];
+    const p = this.p, t = this.board[p.pos];
     this.phase = "landed";
     const after = () => { this.wait = Math.max(this.wait, 1.6); this.phase = "next"; this.wait = 1.8; this.queueNext(); };
-    if (t === "B") { p.coins += 3; this.snd("coins", this.pan(p.pos)); this.say(p.short + " lands on a blue space. 3 coins. " + plural(p.coins, "coin") + " now.", !late); }
+    if (t === "B") { p.coins += 3; p.earned += 3; this.snd("coins", this.pan(p.pos)); this.say(p.short + " lands on a blue space. 3 coins. " + plural(p.coins, "coin") + " now.", !late); }
     else if (t === "R") { const lost = Math.min(3, p.coins); p.coins -= lost; this.snd("lose_coins", this.pan(p.pos)); this.say(p.short + " lands on a red space. Lost " + plural(lost, "coin") + ".", !late); }
-    else if (t === "L") { this.lucky(); }
+    else if (t === "L") { p.luck++; this.lucky(); }
+    else if (t === "I") {
+      p.pos = (p.pos + 3) % this.board.length;
+      this.snd("party_slide", this.pan(p.pos));
+      this.say("Icy space! " + p.short + " slides 3 spaces on, to a " + PARTY_SPACE[this.board[p.pos]] + ".", !late);
+      if (p.pos === this.star) { this.left = 0; this.offerStar(); return; }
+    } else if (t === "V") {
+      if (this.rng() < 0.5) { p.pos = (p.pos + 4) % this.board.length; p.luck++; this.snd("party_vent", this.pan(p.pos)); this.say("Steam vent! Whoosh, " + p.short + " is blown 4 spaces on.", !late); if (p.pos === this.star) { this.left = 0; this.offerStar(); return; } }
+      else { const n = Math.min(p.coins, 5); p.coins -= n; this.snd("party_vent", this.pan(p.pos)); this.say("Steam vent! Hot, hot! " + p.short + " drops " + plural(n, "coin") + ".", !late); }
+    }
     else if (t === "U") { this.unlucky(); }
     else if (t === "S") {
       if (p.coins >= 6 && !p.item) {
@@ -776,15 +834,15 @@ var PartyGame = class extends GameBase {
   lucky() {
     const p = this.p, r = this.rng.int(0, 2);
     this.snd("lucky", this.pan(p.pos));
-    if (r === 0) { const n = this.rng.int(5, 10); p.coins += n; this.say("Lucky space! A friendly breeze brings " + n + " coins.", true); }
+    if (r === 0) { const n = this.rng.int(5, 10); p.coins += n; p.earned += n; this.say("Lucky space! A friendly breeze brings " + n + " coins.", true); }
     else if (r === 1) { p.item = "double"; this.say("Lucky space! A free double dice.", true); }
-    else { this.star = this.newStar(); const ahead = (this.star - p.pos + PARTY_BOARD.length) % PARTY_BOARD.length; this.say("Lucky space! The star moves. It is now " + plural(ahead, "space") + " ahead.", true); }
+    else { this.star = this.newStar(); const ahead = (this.star - p.pos + this.board.length) % this.board.length; this.say("Lucky space! The star moves. It is now " + plural(ahead, "space") + " ahead.", true); }
   }
   unlucky() {
     const p = this.p, r = this.rng.int(0, 1);
     this.snd("unlucky", this.pan(p.pos));
     if (r === 0) { const n = Math.min(p.coins, this.rng.int(4, 8)); p.coins -= n; this.say("Unlucky space! A sneaky crow takes " + plural(n, "coin") + ".", true); }
-    else { const back = this.rng.int(2, 4); p.pos = (p.pos - back + PARTY_BOARD.length) % PARTY_BOARD.length; this.say("Unlucky space! A gust blows " + p.short + " back " + back + " spaces.", true); }
+    else { const back = this.rng.int(2, 4); p.pos = (p.pos - back + this.board.length) % this.board.length; this.say("Unlucky space! A gust blows " + p.short + " back " + back + " spaces.", true); }
   }
   queueNext() {
     this.cur++;
@@ -814,6 +872,7 @@ var PartyGame = class extends GameBase {
     if (m.kind === "echo") { m.notes = []; for (let i = 0; i < 6; i++) m.notes.push(this.rng() < 0.5 ? "high" : "low"); m.i = 0; m.t = 0.6; m.listening = false; }
     if (m.kind === "count") { m.n = this.rng.int(5, 12); m.dropped = 0; m.t = 0.8; m.guess = 0; m.asking = false; }
     if (m.kind === "catch") { m.left = 8; m.t = 1; m.side = null; }
+    if (m.kind === "rhythm") { m.clock = 0; m.gap = 0.6; m.beats = []; for (let i = 0; i < 8; i++) m.beats.push({ at: 0.8 + i * m.gap, count: i < 2, hit: false }); m.next = 0; }
   }
   miniPress(a) {
     const m = this.mini;
@@ -836,6 +895,9 @@ var PartyGame = class extends GameBase {
         this.snd(off ? "no" : "yes");
         this.miniDone(Math.max(0, 10 - off), "you said " + m.guess + ", there were " + m.n);
       }
+    } else if (m.kind === "rhythm" && a === "act") {
+      const b = m.beats.find(b => !b.count && !b.hit && Math.abs(b.at - m.clock) < 0.17);
+      if (b) { b.hit = true; m.score++; this.snd("catch", 0, 0.5); } else this.snd("miss", 0, 0.5);
     } else if (m.kind === "catch" && m.side !== null && ["left", "up", "down", "right"].includes(a)) {
       const side = a === "left" ? 0 : a === "right" ? 2 : 1;
       if (side === m.side) { m.score++; this.snd("catch", [-0.8, 0, 0.8][side]); } else this.snd("miss");
@@ -864,6 +926,10 @@ var PartyGame = class extends GameBase {
         if (m.dropped < m.n) { this.snd("coin_drop", (this.rng() - 0.5) * 1.2); m.dropped++; m.t = 0.2 + this.rng() * 0.25; }
         else { m.asking = true; m.typed = false; this.say("How many coins? Type the number and press Enter.", true); }
       }
+    } else if (m.kind === "rhythm") {
+      m.clock += dt;
+      while (m.next < m.beats.length && m.beats[m.next].at <= m.clock) { this.snd(m.beats[m.next].count ? "rhythm_count" : "rhythm_beat"); m.next++; }
+      if (m.clock > m.beats[m.beats.length - 1].at + 0.6) this.miniDone(m.score, m.score + " of 6 beats on time");
     } else if (m.kind === "catch") {
       m.t -= dt;
       if (m.side === null && m.t <= 0) { m.side = this.rng.int(0, 2); m.t = 1.3 / Math.max(0.8, this.level); this.snd("twinkle", [-0.85, 0, 0.85][m.side]); }
@@ -883,12 +949,13 @@ var PartyGame = class extends GameBase {
       if (m.kind === "quick") s = 2000 - this.rng.int(260, 620);
       else if (m.kind === "echo") s = this.rng.int(2, 6);
       else if (m.kind === "count") s = 10 - this.rng.int(0, 2);
+      else if (m.kind === "rhythm") s = this.rng.int(2, 6);
       else s = this.rng.int(4, 8);
       m.results.push({ p, score: s });
     }
     const best = Math.max(...m.results.map(r => r.score));
     const winners = m.results.filter(r => r.score === best && best > 0).map(r => r.p);
-    for (const w of winners) w.coins += 10;
+    for (const w of winners) { w.coins += 10; w.earned += 10; w.wins++; }
     if (winners.length) this.talk(winners[0].id, "I did it! Ten coins for me!", false);
     this.snd(winners.some(w => w.human) ? "win_small" : "lose_small");
     this.say((winners.length ? winners.map(w => w.short).join(" and ") + (winners.length > 1 ? " win" : " wins") + " " + PARTY_GAMES[m.kind].name + " and 10 coins!" : "Nobody wins this time.") + " " + this.scores(), true);
@@ -902,6 +969,14 @@ var PartyGame = class extends GameBase {
     this.phase = "start"; this.wait = 1.5;
   }
   finish() {
+    const bonus = [["wins", "the sound game champion"], ["earned", "the coin collector"], ["luck", "the luckiest friend"]].map(([key, what]) => {
+      const best = Math.max(...this.players.map(p => p[key]));
+      if (best <= 0) return null;
+      const who = this.players.filter(p => p[key] === best);
+      for (const p of who) p.stars++;
+      return "A bonus star for " + what + ": " + who.map(p => p.short).join(" and ") + ".";
+    }).filter(Boolean);
+    if (bonus.length) { this.snd("star_get"); this.say("Bonus stars! " + bonus.join(" "), true); }
     const order = this.players.slice().sort((a, b) => b.stars - a.stars || b.coins - a.coins);
     this.over = true;
     this.won = order[0].human;
@@ -924,7 +999,12 @@ var PEAK_LEVELS = [
   { name: "Pinecone Hill", ladders: [[0, 13], [1, 3], [2, 12], [3, 4]], gems: [[1, 8], [3, 10]] },
   { name: "Granite Gorge", ladders: [[0, 10], [0, 14], [1, 2], [2, 9], [3, 5], [3, 12]], gems: [[0, 5], [2, 4], [3, 14]] },
   { name: "Thunder Cliffs", ladders: [[0, 7], [1, 1], [1, 11], [2, 14], [3, 3], [3, 9]], gems: [[1, 6], [2, 2], [4, 8]] },
-  { name: "Rumbold's Summit", ladders: [[0, 14], [1, 6], [2, 1], [2, 13], [3, 8]], gems: [[0, 3], [2, 7], [3, 13], [4, 6]] }
+  { name: "Rumbold's Summit", ladders: [[0, 14], [1, 6], [2, 1], [2, 13], [3, 8]], gems: [[0, 3], [2, 7], [3, 13], [4, 6]] },
+  // The far side of the mountains: fast boulders (fast: how many of them), and double throws.
+  { name: "Icicle Ridge", ladders: [[0, 4], [0, 12], [1, 8], [2, 3], [2, 14], [3, 10]], gems: [[0, 8], [1, 2], [2, 10], [3, 5]], fast: 0.25 },
+  { name: "Echo Canyon", ladders: [[0, 15], [1, 0], [1, 9], [2, 6], [3, 1], [3, 13]], gems: [[0, 6], [1, 12], [2, 1], [3, 8], [4, 4]], fast: 0.3 },
+  { name: "Storm Spire", ladders: [[0, 2], [0, 9], [1, 13], [2, 5], [3, 11]], gems: [[1, 4], [2, 9], [3, 2], [4, 10]], fast: 0.3, double: true },
+  { name: "Cloud Crown", ladders: [[0, 11], [1, 4], [1, 14], [2, 8], [3, 2], [3, 15]], gems: [[0, 2], [1, 9], [2, 13], [3, 6], [4, 3]], fast: 0.4, double: true }
 ];
 // A ledge's boulders roll right on even ledges and left on odd ones (the top, 4, rolls right).
 var peakDir = f => (f % 2 === 0 ? 1 : -1);
@@ -950,11 +1030,15 @@ var PeakGame = class extends GameBase {
     this.air = 0; this.boulders = []; this.spawnT = 1.5; this.moveT = 0; this.beaconT = 1;
     this.bonus = 3000; this.bonusT = 0; this.safe = 0;
     this.gems = this.L.gems.map(g => ({ ledge: g[0], x: g[1] }));
+    this.gemQuest = false;
     this.snd(first ? "go" : "level");
     this.music("peak");
-    this.say(this.L.name + ", mountain " + (this.lvl + 1) + " of 4. " + (first ? "" : "Go!"), true);
-    this.talk("dot", ["Help! Tuck, please climb up and get me!", "Tuck! He took me again! Up here!", "Hurry, Tuck, it's windy up here!", "Tuck, this is the very top! Be careful!"][this.lvl], false);
-    this.talk("rumbold", ["Ho ho! Rumble, tumble, down they go!", "Little pika, you will never reach the top!", "More boulders! Bigger boulders!", "This is my mountain! Go home!"][this.lvl], false);
+    this.say(this.L.name + ", mountain " + (this.lvl + 1) + " of " + PEAK_LEVELS.length + ". " + (first ? "" : "Go!") + " Quest: pick up all " + this.gems.length + " gems for 500 bonus points." +
+      (this.L.fast ? " Watch out for fast boulders: their rumble is higher." : "") + (this.L.double ? " Rumbold throws two at a time here!" : ""), true);
+    this.talk("dot", ["Help! Tuck, please climb up and get me!", "Tuck! He took me again! Up here!", "Hurry, Tuck, it's windy up here!", "Tuck, this is the very top! Be careful!",
+      "Brr! Tuck, it's icy over here!", "Tuck! Tuck! Tuck! Hear my echo?", "The storm is loud, Tuck, but I can hear you!", "We're above the clouds, Tuck! One last climb!"][this.lvl], false);
+    this.talk("rumbold", ["Ho ho! Rumble, tumble, down they go!", "Little pika, you will never reach the top!", "More boulders! Bigger boulders!", "This is my mountain! Go home!",
+      "My icy boulders roll faster! Ho ho!", "ROLL! Roll... roll... roll...", "Two at a time! Can you jump them both?", "This is my last mountain, and my best boulders!"][this.lvl], false);
     this.throws = 0;
   }
   ladderUp(f, x) { return this.L.ladders.some(l => l[0] === f && l[1] === x); }
@@ -980,10 +1064,12 @@ var PeakGame = class extends GameBase {
     return t;
   }
   status() { return plural(this.lives, "life", "lives") + ". Score " + this.score + ". Bonus " + this.bonus + ". " + this.L.name + "."; }
+  quests() { return "Mountain " + (this.lvl + 1) + " of " + PEAK_LEVELS.length + ", " + this.L.name + ". Main quest: reach Dot at the top right. Gem quest: " + (this.gemQuest ? "done." : plural(this.gems.length, "gem") + " left to find. " + this.gems.map(g => "ledge " + (g.ledge + 1) + " step " + (g.x + 1)).join(", ") + "."); }
   press(a) {
     if (this.over) return;
     if (a === "look") { this.say(this.look(), true); return; }
     if (a === "status") { this.say(this.status(), true); return; }
+    if (a === "quests") { this.say(this.quests(), true); return; }
     if (this.dying > 0) return;
     if (a === "act" || a === "jump") {
       if (this.air > 0 || this.rung) return;
@@ -1018,7 +1104,10 @@ var PeakGame = class extends GameBase {
   }
   arrive() {
     const g = this.gems.find(g => g.ledge === this.ledge && g.x === this.x);
-    if (g) { this.gems = this.gems.filter(o => o !== g); this.score += 50; this.snd("gem"); }
+    if (g) {
+      this.gems = this.gems.filter(o => o !== g); this.score += 50; this.snd("gem");
+      if (!this.gems.length && !this.gemQuest) { this.gemQuest = true; this.score += 500; this.snd("extralife_peak"); this.say("Gem quest done! 500 bonus points.", false); }
+    }
     if (this.ledge === PEAK_LEDGES - 1 && this.x === PEAK_W - 1) { this.reachTop(); return; }
     const up = this.ladderUp(this.ledge, this.x), down = this.ladderDown(this.ledge, this.x);
     if (up && down) this.snd("ladder_both"); else if (up) this.snd("ladder_up"); else if (down) this.snd("ladder_down");
@@ -1027,11 +1116,12 @@ var PeakGame = class extends GameBase {
     this.score += this.bonus;
     this.snd("rescue");
     this.talk("dot", "Tuck! You made it! Thank you!", true);
+    this.talk("tuck", ["Got you, Dot!", "Here I am, Dot!", "Hold on, Dot, I'm here!", "Phew! Made it!"][this.lvl % 4], false);
     this.say("You reached Dot! Bonus " + this.bonus + ". Score " + this.score + ".", true);
     this.lvl++;
     if (this.lvl >= PEAK_LEVELS.length) {
       this.lvl = 0; this.loop++;
-      if (this.loop >= 2 && !this.opts.endless) { this.over = true; this.won = true; this.snd("win"); this.music("victory"); this.talk("tuck", "We did it, Dot! Let's go home!", true); this.say("You climbed every mountain twice! Rumbold gives up and goes home. You win with " + this.score + " points!", true); return; }
+      if (!this.opts.endless) { this.over = true; this.won = true; this.snd("win"); this.music("victory"); this.talk("tuck", "We did it, Dot! Let's go home!", true); this.say("You climbed all eight mountains! Rumbold gives up and goes home. You win with " + this.score + " points!", true); return; }
       this.say("Rumbold runs back to the first mountain. Round two, faster!", false);
     }
     this.loadLevel(false);
@@ -1048,12 +1138,17 @@ var PeakGame = class extends GameBase {
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = Math.max(1.4, 3.6 / sp) * (0.8 + this.rng() * 0.5);
-      this.boulders.push({ ledge: PEAK_LEDGES - 1, x: 1, dir: 1, ladder: 0 });
+      this.boulders.push({ ledge: PEAK_LEDGES - 1, x: 1, dir: 1, ladder: 0, fast: this.rng() < (this.L.fast || 0) });
       this.snd("throw", -0.9, 0.7);
+      if (this.L.double && this.rng() < 0.5) this.second = 0.9;
       if (++this.throws % 5 === 0) this.snd("voice_rumbold", -0.9, 0.5);
     }
+    if (this.second > 0) { this.second -= dt; if (this.second <= 0) { this.boulders.push({ ledge: PEAK_LEDGES - 1, x: 1, dir: 1, ladder: 0 }); this.snd("throw", -0.9, 0.6); } }
     this.moveT -= dt;
     if (this.moveT <= 0) { this.moveT = 0.42 / sp; this.moveBoulders(); }
+    // Fast boulders take an extra step half-way between.
+    this.fastT = (this.fastT || 0) - dt;
+    if (this.fastT <= 0) { this.fastT = 0.42 / sp; if (this.boulders.some(b => b.fast)) this.moveBoulders(true); }
     if (this.beacon) {
       this.beaconT -= dt;
       if (this.beaconT <= 0) { this.beaconT = 2.2; this.ping(); }
@@ -1071,9 +1166,10 @@ var PeakGame = class extends GameBase {
     if (d === 0) { this.snd("beacon_here", 0, 0.5); return; }
     this.snd("beacon", Math.sign(d) * 0.85, Math.max(0.25, 0.7 - Math.abs(d) * 0.04));
   }
-  moveBoulders() {
+  moveBoulders(fastOnly) {
     const before = this.boulders.map(b => ({ ledge: b.ledge, x: b.x, ladder: b.ladder }));
     for (const b of this.boulders) {
+      if (fastOnly && !b.fast) continue;
       if (b.ladder) {           // tumbling down a ladder: two steps
         b.ladder--;
         if (b.ladder === 0) { b.ledge--; b.dir = peakDir(b.ledge); if (b.ledge === this.ledge) this.snd("thud", this.pan(b.x), 0.9); }
@@ -1112,7 +1208,8 @@ var PeakGame = class extends GameBase {
       }
       if (nearest) {
         const side = nearest.b.x < this.x ? -0.85 : 0.85;
-        if (nearest.d === 1) this.snd("jump_now", side * 0.5, 1);
+        if (nearest.d === 1 || (nearest.b.fast && nearest.d === 2)) this.snd("jump_now", side * 0.5, 1);
+        else if (nearest.b.fast) this.snd("rumble_fast", side, 0.35 + (7 - nearest.d) * 0.1);
         else this.snd("rumble_" + nearest.d, side, 0.35 + (7 - nearest.d) * 0.1);
       }
     }
@@ -1140,9 +1237,13 @@ var PeakGame = class extends GameBase {
 var COMET_ZONES = [
   { name: "Clover Meadow", speed: 5, length: 360 },
   { name: "Crystal Caverns", speed: 6.3, length: 420 },
-  { name: "Starlight Skyway", speed: 7.6, length: 480 }
+  { name: "Starlight Skyway", speed: 7.6, length: 480 },
+  { name: "Coral Current", speed: 7.2, length: 460, bubbles: true },
+  { name: "Thunder Clouds", speed: 7.8, length: 500, bolts: true, gusts: true },
+  { name: "Comet Core", speed: 8.4, length: 540, bolts: true, gusts: true, bubbles: true }
 ];
-var COMET_WHAT = { spark: "spark", spike: "spikes", bar: "low bar", wall: "wall", spring: "spring" };
+var COMET_GOAL = [20, 25, 30, 30, 30, 35];   // sparks to gather in each zone: the zone quest
+var COMET_WHAT = { spark: "spark", spike: "spikes", bar: "low bar", wall: "wall", spring: "spring", bubble: "bubble", bolt: "lightning", gust: "gust of wind" };
 var LANE_PAN = [-0.85, 0, 0.85];
 var LANE_WORD = ["left", "middle", "right"];
 
@@ -1154,7 +1255,7 @@ var CometGame = class extends GameBase {
     this.startZone(true);
   }
   intro() {
-    return "Comet Run. You are Skye the swift, the fastest flyer in the sky. Race through three zones. " +
+    return "Comet Run. You are Skye the swift, the fastest flyer in the sky. Race through six zones. " +
       "Left and Right arrows change lanes. Up or Space jumps over spikes. Down ducks under low bars. Move to another lane to miss a wall. " +
       "Every thing on the track makes its own sound from its lane, left, middle or right, before you reach it. Pick up sparks: they guard you from one hit.";
   }
@@ -1162,12 +1263,14 @@ var CometGame = class extends GameBase {
   startZone(first) {
     this.lane = 1; this.pos = 0; this.air = 0; this.duck = 0; this.safe = 0; this.hitT = 0;
     this.rows = this.build(this.zone);
+    this.zoneSparks = 0; this.goalDone = false;
     this.next = 0;
     this.started = 1.5;
     this.snd(first ? "go" : "zone");
-    this.say(this.zone.name + ", zone " + (this.zoneN + 1) + " of 3. Ready... go!", true);
-    this.music(["comet", "comet_caves", "comet_sky"][this.zoneN]);
-    this.talk("skye", ["Wings out! Let's fly!", "Into the caverns! Keep low!", "Up to the stars! Fastest ever!"][this.zoneN], false);
+    const extra = this.zoneN === 3 ? " New: bubbles give 3 sparks each." : this.zoneN === 4 ? " New: lightning strikes a lane after a crackle; get out of that lane. Gusts of wind push you one lane, from the side you hear them." : "";
+    this.say(this.zone.name + ", zone " + (this.zoneN + 1) + " of " + COMET_ZONES.length + ". Quest: gather " + COMET_GOAL[this.zoneN] + " sparks in this zone." + extra + " Ready... go!", true);
+    this.music(["comet", "comet_caves", "comet_sky", "comet_caves", "comet_sky", "comet"][this.zoneN]);
+    this.talk("skye", ["Wings out! Let's fly!", "Into the caverns! Keep low!", "Up to the stars! Fastest ever!", "Splash! Bubbles, bubbles everywhere!", "Thunder! Stay sharp, wings ready!", "The comet core! This is it!"][this.zoneN], false);
   }
   build(z) {
     const out = [], r = this.rng;
@@ -1185,7 +1288,9 @@ var CometGame = class extends GameBase {
       else if (k < 0.85) {
         out.push({ row, lane, type: "wall" });
         if (this.zoneN > 0 && r() < 0.5) out.push({ row, lane: (lane + r.int(1, 2)) % 3, type: "wall" });
-      } else if (k < 0.92) out.push({ row, lane, type: "spring" });
+      } else if (k < 0.92) out.push({ row, lane, type: z.bubbles && r() < 0.6 ? "bubble" : "spring" });
+      else if (z.bolts && r() < 0.6) out.push({ row, lane, type: "bolt" });
+      else if (z.gusts && r() < 0.6) out.push({ row, lane: 1, type: "gust", push: r() < 0.5 ? -1 : 1 });
       else out.push({ row, lane, type: "spike" });
       // Leave enough time to hear the next thing and act.
       row += Math.ceil(z.speed * this.level * (1.15 + r() * 0.8)) + 2;
@@ -1204,6 +1309,7 @@ var CometGame = class extends GameBase {
     if (this.over) return;
     if (a === "look") { this.say(this.look(), true); return; }
     if (a === "status") { this.say(this.status(), true); return; }
+    if (a === "quests") { this.say(this.quests(), true); return; }
     if (this.hitT > 0) return;
     if (a === "left" || a === "right") {
       const nl = this.lane + (a === "left" ? -1 : 1);
@@ -1235,7 +1341,7 @@ var CometGame = class extends GameBase {
       const secs = (o.row - this.pos) / sp;
       // First warning about 1.5 seconds before, then "now" about half a second before.
       if (o.warned === 0 && secs <= 1.5) { o.warned = 1; if (!this.sameRowSeen(o)) this.warn(o, false); }
-      if (o.warned === 1 && secs <= 0.5 && o.type !== "spark") { o.warned = 2; if (o.lane === this.lane && !this.sameRowSeen(o, 2)) this.warn(o, true); }
+      if (o.warned === 1 && secs <= 0.5 && o.type !== "spark" && o.type !== "bubble" && o.type !== "gust") { o.warned = 2; if (o.lane === this.lane && !this.sameRowSeen(o, 2)) this.warn(o, true); }
       if (o.row <= this.pos) { o.done = true; this.meet(o); }
     }
     while (this.next < this.rows.length && this.rows[this.next].done) this.next++;
@@ -1246,22 +1352,33 @@ var CometGame = class extends GameBase {
     return this.rows.some(p => p !== o && p.row === o.row && p.type === o.type && p.warned >= (level || 1) && p.lane < o.lane && (o.type === "bar" || o.type === "spike" && level !== 2));
   }
   warn(o, now) {
+    if (o.type === "gust") { if (!now) this.snd("warn_gust", o.push * 0.85, 1); return; }
     const across = this.rows.filter(p => p.row === o.row && p.type === o.type).length === 3;
     const pan = across ? 0 : LANE_PAN[o.lane];
     if (!now) this.snd("warn_" + o.type, pan, o.lane === this.lane || across ? 1 : 0.6);
     else this.snd("now_" + o.type, pan, 1);
   }
   meet(o) {
+    if (o.type === "gust") {
+      const nl = Math.max(0, Math.min(2, this.lane + o.push));
+      if (nl !== this.lane && this.air <= 0) { this.lane = nl; this.snd("gust_push", LANE_PAN[nl]); this.say("Whoosh! Pushed to the " + LANE_WORD[nl] + " lane.", false); }
+      return;
+    }
     if (o.lane !== this.lane) return;
-    if (o.type === "spark") { this.sparks++; this.score += 10; this.snd("spark", LANE_PAN[o.lane], 0.8); if (this.sparks % 50 === 0) { this.lives++; this.snd("extra_life"); this.talk("skye", "Woo-hoo! Fifty sparks! An extra life!", false); } return; }
+    if (o.type === "bubble") { this.sparks += 3; this.zoneSparks += 3; this.score += 30; this.snd("bubble", LANE_PAN[o.lane], 0.8); this.goalCheck(); return; }
+    if (o.type === "spark") { this.sparks++; this.zoneSparks++; this.goalCheck(); this.score += 10; this.snd("spark", LANE_PAN[o.lane], 0.8); if (this.sparks % 50 === 0) { this.lives++; this.snd("extra_life"); this.talk("skye", "Woo-hoo! Fifty sparks! An extra life!", false); } return; }
     if (o.type === "spring") { this.air = 1.0; this.score += 100; this.snd("spring", LANE_PAN[o.lane]); return; }
     if (this.safe > 0) return;
     const ok = (o.type === "spike" && this.air > 0) || (o.type === "bar" && this.duck > 0);
     if (ok) { this.score += 50; this.snd(o.type === "spike" ? "cleared" : "cleared_low", LANE_PAN[o.lane], 0.7); return; }
     this.hurt(o);
   }
+  goalCheck() {
+    if (!this.goalDone && this.zoneSparks >= COMET_GOAL[this.zoneN]) { this.goalDone = true; this.score += 1000; this.snd("extra_life"); this.talk("skye", "Zone quest done! " + COMET_GOAL[this.zoneN] + " sparks! A thousand points!", false); }
+  }
+  quests() { return this.zone.name + ", zone " + (this.zoneN + 1) + " of " + COMET_ZONES.length + ". Zone quest: gather " + COMET_GOAL[this.zoneN] + " sparks. " + (this.goalDone ? "Done!" : "You have " + this.zoneSparks + ".") + " Main quest: reach the end of every zone."; }
   hurt(o) {
-    const what = { spike: "Spikes", bar: "A low bar", wall: "A wall" }[o.type];
+    const what = { spike: "Spikes", bar: "A low bar", wall: "A wall", bolt: "Lightning" }[o.type];
     if (this.sparks > 0) {
       this.sparks = 0; this.safe = 1.2;
       this.snd("lose_sparks");
@@ -1287,7 +1404,7 @@ var CometGame = class extends GameBase {
     this.over = true; this.won = won;
     this.snd(won ? "win" : "gameover");
     if (won) { this.music("victory"); this.talk("skye", "Faster than a comet! Thanks for flying with me!", true); }
-    this.say(won ? "You raced through all three zones! You win with " + this.score + " points!" : "Game over. Score " + this.score + ".", true);
+    this.say(won ? "You raced through all six zones! You win with " + this.score + " points!" : "Game over. Score " + this.score + ".", true);
   }
 };
 
@@ -1338,6 +1455,49 @@ var MAZES = [
     "#o...#...#...#...o#",
     "#.##...#...#...##.#",
     "#........#........#",
+    "###################"] },
+  // T: a magic gate in the hedge. Step in on one side, come out on the other.
+  { name: "Mushroom Ring", map: [
+    "###################",
+    "#o....#.....#....o#",
+    "#.##.##.###.##.##.#",
+    "#.................#",
+    "##.#.###.-.###.#.##",
+    "#..#...#NNN#...#..#",
+    "T.....#.###.#.....T",
+    "#.##.....#.....##.#",
+    "#....###.#.###....#",
+    "#.##....K.....##..#",
+    "#..#.##.#.#.##.#..#",
+    "#o.......#.......o#",
+    "###################"] },
+  { name: "Lantern Lane", map: [
+    "###################",
+    "#.....o.....o.....#",
+    "#.###.###.###.###.#",
+    "#.#.............#.#",
+    "#.#.##.##-##.##.#.#",
+    "#......#NNN#......#",
+    "T.####.#####.####.T",
+    "#.................#",
+    "#.##.#.##K##.#.##.#",
+    "#....#...#...#....#",
+    "#.##.###.#.###.##.#",
+    "#o.......#.......o#",
+    "###################"] },
+  { name: "Moonrise Labyrinth", map: [
+    "###################",
+    "#o...............o#",
+    "#.#.###.#.#.###.#.#",
+    "#.#.....#.#.....#.#",
+    "#.###.#.#-#.#.###.#",
+    "#.....#.#N#.#.....#",
+    "T.###...###...###.T",
+    "#.....#.....#.....#",
+    "#.###.#.#K#.#.###.#",
+    "#.....#.#.#.#.....#",
+    "#.###...#.#...###.#",
+    "#o.......#.......o#",
     "###################"] }
 ];
 var BEETLES = [
@@ -1358,7 +1518,7 @@ var MazeGame = class extends GameBase {
     this.loadMaze(true);
   }
   intro() {
-    return "Moonberry Maze. You are Kip the hamster. Eat every glowberry in the garden maze, but keep away from the four night beetles: " +
+    return "Moonberry Maze. You are Kip the hamster. Eat every glowberry in six garden mazes, but keep away from the four night beetles: " +
       BEETLES.map(b => b.name + ", who " + b.way).join("; ") + ". Eat a sunseed and the beetles get sleepy: then you can shoo them home for points. " +
       "Arrow keys choose your way; Kip keeps going until a hedge stops him. Space stops. W tells the open ways. L tells where the berries and beetles are. " +
       "Each beetle chirps from its side. A buzz means a beetle is close!";
@@ -1368,19 +1528,24 @@ var MazeGame = class extends GameBase {
   loadMaze(first) {
     this.grid = this.M.map.map(r => r.split(""));
     this.H = this.grid.length; this.W = this.grid[0].length;
-    this.berries = 0; this.nest = [];
+    this.berries = 0; this.nest = []; this.gates = [];
+    this.acorn = null; this.acornT = 0; this.acornQuest = false; this.acornShown = false;
     for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) {
       const t = this.grid[y][x];
       if (t === "." || t === "o") this.berries++;
       if (t === "N") this.nest.push([x, y]);
       if (t === "-") this.gate = [x, y];
       if (t === "K") { this.home = [x, y]; this.grid[y][x] = " "; }
+      if (t === "T") this.gates.push([x, y]);
     }
+    this.berriesStart = this.berries;
     this.resetPositions();
     this.snd(first ? "go" : "level");
-    this.say(this.M.name + ", maze " + (this.mazeN + 1) + " of 3. " + plural(this.berries, "glowberry", "glowberries") + " to eat.", true);
+    this.say(this.M.name + ", maze " + (this.mazeN + 1) + " of " + MAZES.length + ". " + plural(this.berries, "glowberry", "glowberries") + " to eat. Quest: when you have eaten half, a golden acorn appears where you started. Eat it before it fades!" +
+      (this.gates.length ? " This garden has magic gates at the left and right edges: walk in one side and come out the other." : ""), true);
     this.music("maze");
-    this.talk("kip", ["Yum, glowberries! Here I come!", "Thorns everywhere... but the berries look so tasty!", "The last garden! My cheeks are ready!"][this.mazeN], false);
+    this.talk("kip", ["Yum, glowberries! Here I come!", "Thorns everywhere... but the berries look so tasty!", "Starlight berries! They sparkle!", "Mushrooms! And magic gates! Whee!",
+      "So many lanterns. It's like walking through a party!", "The last garden! My cheeks are ready!"][this.mazeN], false);
   }
   resetPositions() {
     this.kip = { x: this.home[0], y: this.home[1], dir: null, want: null, t: 0 };
@@ -1397,6 +1562,13 @@ var MazeGame = class extends GameBase {
     if ((t === "-" || t === "N") && !beetle) return false;
     return true;
   }
+  warp(x, y) {
+    if (this.gates.length === 2 && this.grid[y] && this.grid[y][x] === "T") {
+      const o = this.gates[0][0] === x && this.gates[0][1] === y ? this.gates[1] : this.gates[0];
+      return [o[0], o[1]];
+    }
+    return [x, y];
+  }
   ways(x, y, beetle) { return Object.keys(MAZE_DIRS).filter(d => this.open(x + MAZE_DIRS[d][0], y + MAZE_DIRS[d][1], beetle)); }
   pan(x) { return (x - this.kip.x) / 6 * 0.9; }
   absPan(x) { return (x - 9) / 9 * 0.9; }
@@ -1407,8 +1579,10 @@ var MazeGame = class extends GameBase {
     while (q.length) {
       const [cx, cy] = q.shift(), n = d.get(cx + "," + cy);
       for (const k in MAZE_DIRS) {
-        const nx = cx + MAZE_DIRS[k][0], ny = cy + MAZE_DIRS[k][1];
-        if (!this.open(nx, ny, beetle) || d.has(nx + "," + ny)) continue;
+        let nx = cx + MAZE_DIRS[k][0], ny = cy + MAZE_DIRS[k][1];
+        if (!this.open(nx, ny, beetle)) continue;
+        [nx, ny] = this.warp(nx, ny);
+        if (d.has(nx + "," + ny)) continue;
         d.set(nx + "," + ny, n + 1); q.push([nx, ny]);
       }
     }
@@ -1422,8 +1596,10 @@ var MazeGame = class extends GameBase {
       const t = this.grid[y][x];
       if (n > 0 && (t === "." || t === "o")) return { x, y, first, n };
       for (const k in MAZE_DIRS) {
-        const nx = x + MAZE_DIRS[k][0], ny = y + MAZE_DIRS[k][1];
-        if (!this.open(nx, ny) || seen.has(nx + "," + ny)) continue;
+        let nx = x + MAZE_DIRS[k][0], ny = y + MAZE_DIRS[k][1];
+        if (!this.open(nx, ny)) continue;
+        [nx, ny] = this.warp(nx, ny);
+        if (seen.has(nx + "," + ny)) continue;
         seen.add(nx + "," + ny); q.push([nx, ny, first || k, n + 1]);
       }
     }
@@ -1441,12 +1617,17 @@ var MazeGame = class extends GameBase {
     t += this.beetles.map(e => e.name + (e.mode === "nest" || e.mode === "home" ? " is in the nest" : (e.mode === "sleepy" ? ", sleepy, " : " ") + offsetText(e.x - this.kip.x, e.y - this.kip.y))).join(". ") + ".";
     return t;
   }
+  quests() {
+    return this.M.name + ", garden " + (this.mazeN + 1) + " of " + MAZES.length + ". Main quest: eat every glowberry, " + this.berries + " left. Acorn quest: " +
+      (this.acornQuest ? "done!" : this.acorn ? "the golden acorn is " + offsetText(this.acorn[0] - this.kip.x, this.acorn[1] - this.kip.y) + ", hurry!" : this.acornShown ? "the acorn faded this time." : "eat half the berries to make the golden acorn appear.");
+  }
   status() { return plural(this.lives, "life", "lives") + ". Score " + this.score + ". " + this.M.name + ", " + plural(this.berries, "glowberry", "glowberries") + " left." + (this.sleepy > 0 ? " The beetles are sleepy." : ""); }
   press(a) {
     if (this.over) return;
     if (a === "look") { this.say(this.look(), true); return; }
     if (a === "status") { this.say(this.status(), true); return; }
     if (a === "around") { this.say(this.waysText(), true); return; }
+    if (a === "quests") { this.say(this.quests(), true); return; }
     if (a === "act" || a === "wait") { this.kip.dir = null; this.kip.want = null; this.snd("maze_stop", 0, 0.5); return; }
     if (!MAZE_DIRS[a]) return;
     this.kip.want = a;
@@ -1458,6 +1639,11 @@ var MazeGame = class extends GameBase {
   tick(dt) {
     if (this.over) return;
     this.ambient(dt, ["amb_cricket", "amb_cricket2", "amb_breeze"], 7);
+    if (this.acorn) {
+      this.acornT -= dt;
+      if (this.acornT <= 0) { this.acorn = null; this.snd("maze_acorn_gone"); this.say("The golden acorn faded away.", false); }
+      else if (Math.floor(this.acornT + dt) !== Math.floor(this.acornT) && Math.floor(this.acornT) % 3 === 0) this.snd("maze_acorn_here", this.pan(this.acorn[0]), 0.4);
+    }
     if (this.started > 0) { this.started -= dt; return; }
     if (this.caughtT > 0) { this.caughtT -= dt; if (this.caughtT <= 0) this.afterCaught(); return; }
     const sp = this.speed();
@@ -1491,6 +1677,11 @@ var MazeGame = class extends GameBase {
       this.snd("bump", 0, 0.5); k.dir = null; this.openCue(); return;
     }
     k.x += dx; k.y += dy;
+    if (this.grid[k.y][k.x] === "T") { [k.x, k.y] = this.warp(k.x, k.y); this.snd("maze_gate", this.absPan(k.x)); }
+    if (this.acorn && k.x === this.acorn[0] && k.y === this.acorn[1]) {
+      this.acorn = null; this.acornQuest = true; this.score += 1000; this.snd("maze_acorn");
+      this.talk("kip", "A golden acorn! Crunchy! Quest done!", true);
+    }
     const t = this.grid[k.y][k.x];
     if (t === ".") { this.grid[k.y][k.x] = " "; this.berries--; this.score += 10; this.ate = 1.5; this.snd(this.berries % 2 ? "maze_berry" : "maze_berry2", this.absPan(k.x), 0.55); }
     else if (t === "o") {
@@ -1502,6 +1693,11 @@ var MazeGame = class extends GameBase {
       this.talk("kip", "Sunseed power! Shoo, beetles, shoo!", true);
     } else this.snd("maze_step", this.absPan(k.x), 0.2);
     if (this.berries <= 0) { this.clearMaze(); return; }
+    if (!this.acornShown && this.berries <= this.berriesStart / 2) {
+      this.acornShown = true; this.acorn = this.home.slice(); this.acornT = 12;
+      this.snd("maze_acorn_here", this.absPan(this.acorn[0]));
+      this.say("A golden acorn appeared where you started, " + offsetText(this.acorn[0] - k.x, this.acorn[1] - k.y) + ". Hurry!", true);
+    }
     // At a crossing, tell which ways are open.
     if (this.ways(k.x, k.y).length > 2) this.openCue();
   }
@@ -1535,6 +1731,7 @@ var MazeGame = class extends GameBase {
       pick = ways.sort((a, b) => this.toward(e, a, tx, ty) - this.toward(e, b, tx, ty))[0];
     }
     e.dir = pick; e.x += MAZE_DIRS[pick][0]; e.y += MAZE_DIRS[pick][1];
+    [e.x, e.y] = this.warp(e.x, e.y);
   }
   toward(e, d, tx, ty) { const x = e.x + MAZE_DIRS[d][0], y = e.y + MAZE_DIRS[d][1]; return (x - tx) * (x - tx) + (y - ty) * (y - ty); }
   far(e, d) { const x = e.x + MAZE_DIRS[d][0], y = e.y + MAZE_DIRS[d][1]; return (x - this.kip.x) * (x - this.kip.x) + (y - this.kip.y) * (y - this.kip.y); }
@@ -1595,7 +1792,7 @@ var MazeGame = class extends GameBase {
     this.mazeN++;
     if (this.mazeN >= MAZES.length) {
       this.mazeN = 0; this.loop++;
-      if (!this.opts.endless) { this.over = true; this.won = true; this.snd("win"); this.music("victory"); this.talk("kip", "My cheeks are full! Best feast ever!", true); this.say("Kip ate every glowberry in all three gardens! You win with " + this.score + " points!", true); return; }
+      if (!this.opts.endless) { this.over = true; this.won = true; this.snd("win"); this.music("victory"); this.talk("kip", "My cheeks are full! Best feast ever!", true); this.say("Kip ate every glowberry in all six gardens! You win with " + this.score + " points!", true); return; }
     }
     this.loadMaze(false);
     this.started = 3;
@@ -1605,21 +1802,21 @@ var MazeGame = class extends GameBase {
 var GAMES = [
   { id: "keep", name: "Lantern Keep", kind: "Adventure", make: o => new KeepGame(o),
     desc: "Explore a valley and three dungeons, find keys and bombs, and beat the bosses to win back three crystals.",
-    keys: "Arrow keys: walk one step. Space: swing your staff. B: throw a bomb. W: what is next to you. L: look around. S: hearts and items." },
+    keys: "Arrow keys: walk one step. Space: swing your staff. B: throw a bomb. W: what is next to you. L: look around. S: hearts and items. Q: quests." },
   { id: "party", name: "Starfall Party", kind: "Party board game", make: o => new PartyGame(o),
     desc: "Up to four players roll dice, gather coins, buy stars, and play a sound game after every round.",
-    keys: "Space: roll the dice. Y or N: answer yes or no. In sound games, use Space, the arrow keys and number keys. L: about the board. S: scores." },
+    keys: "Space: roll the dice. Y or N: answer yes or no. In sound games, use Space, the arrow keys and number keys. L: about the board. S: scores. Q: bonus star quests." },
   { id: "peak", name: "Boulder Peak", kind: "Climbing game", make: o => new PeakGame(o),
     desc: "Climb ladders up the mountain and jump over the boulders Rumbold the stone giant rolls down.",
-    keys: "Left and Right: walk. Up and Down: climb a ladder. Space: jump. L: where am I. S: lives and score." },
+    keys: "Left and Right: walk. Up and Down: climb a ladder. Space: jump. L: where am I. S: lives and score. Q: quests." },
   { id: "comet", name: "Comet Run", kind: "Speed game", make: o => new CometGame(o),
     desc: "Race down a three-lane sky track: jump spikes, duck bars, dodge walls, and gather sparks.",
-    keys: "Left and Right: change lanes. Up or Space: jump. Down: duck. L: what is coming. S: lives and score." },
+    keys: "Left and Right: change lanes. Up or Space: jump. Down: duck. L: what is coming. S: lives and score. Q: zone quest." },
   { id: "maze", name: "Moonberry Maze", kind: "Maze chase", make: o => new MazeGame(o),
     desc: "Kip the hamster eats glowberries in garden mazes while four night beetles hunt him. Sunseeds make the beetles sleepy.",
-    keys: "Arrow keys: choose your way. Space: stop. W: the open ways. L: berries and beetles. S: lives and score." }
+    keys: "Arrow keys: choose your way. Space: stop. W: the open ways. L: berries and beetles. S: lives and score. Q: quests." }
 ];
 
 // Node.js tests load this file with require().
 if (typeof module !== "undefined" && module.exports)
-  module.exports = { CHARACTERS, makeRng, KeepGame, PartyGame, PeakGame, CometGame, MazeGame, MAZES, MAZE_DIRS_FOR_TEST: MAZE_DIRS, GAMES, KEEP_AREAS, PEAK_LEVELS, COMET_ZONES, PARTY_BOARD };
+  module.exports = { PARTY_BOARDS, CHARACTERS, makeRng, KeepGame, PartyGame, PeakGame, CometGame, MazeGame, MAZES, MAZE_DIRS_FOR_TEST: MAZE_DIRS, GAMES, KEEP_AREAS, PEAK_LEVELS, COMET_ZONES, PARTY_BOARD };
