@@ -11,7 +11,7 @@ const System = imports.system;
 let Gst = null;
 try { imports.gi.versions.Gst = "1.0"; Gst = imports.gi.Gst; Gst.init(null); } catch (e) { Gst = null; }
 
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 const APP_ID = "org.sona.Arcade";
 const NAME = "Sona Arcade";
 const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
@@ -23,28 +23,41 @@ function readText(path) {
 }
 // The shared game code: one scope for all three files.
 const NS = (0, eval)(["games.js", "sounds.js", "draw.js"].map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
-  "\n;({ CHARACTERS, GAMES, DIFFICULTY, SOUND_NAMES, MUSIC_NAMES, SOUND_GUIDE, makeSound, makeMusic, wavBytes, drawGame })");
+  "\n;({ canSave, saveGame, loadGame, CHARACTERS, GAMES, DIFFICULTY, SOUND_NAMES, MUSIC_NAMES, SOUND_GUIDE, makeSound, makeMusic, wavBytes, drawGame })");
 
 // ---- Settings ------------------------------------------------------------------
 const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "sona-arcade"]);
 const CONFIG = GLib.build_filenamev([CONFIG_DIR, "settings.json"]);
-const DEFAULTS = { speech: true, speakMenus: null, sounds: true, music: true, musicVolume: 35, contrast: false, large: false,
-  rate: 175, board: 0, voices: true, ambient: true, difficulty: "Normal", easyAim: true, beacon: true, humans: 1, rounds: 10, best: {} };
+const PROFILES = GLib.build_filenamev([CONFIG_DIR, "profiles.json"]);
+const DEFAULTS = { speech: true, speakMenus: null, sounds: true, effectsVolume: 90, music: true, musicVolume: 35, ambient: true, ambientVolume: 60,
+  contrast: false, large: false, rate: 175, voices: true, difficulty: "Normal", easyAim: true, peakBeacon: true, mazeBeacon: true, fitHelp: true,
+  humans: 1, rounds: 10, board: 0 };
+// Profiles: each has its own settings, scores and saved games. A password is optional.
+function loadStore() {
+  try { const st = JSON.parse(readText(PROFILES)); st.users = st.users || {}; return st; } catch (e) { return { last: null, users: {} }; }
+}
+function saveStore(st) {
+  try { GLib.mkdir_with_parents(CONFIG_DIR, 0o700); GLib.file_set_contents(PROFILES, JSON.stringify(st, null, 1)); } catch (e) { /* not saved */ }
+}
+function hashPin(pin, salt) { return GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, salt + ":" + pin, -1); }
+function freshSettings() {
+  const s = Object.assign({}, DEFAULTS);
+  try { Object.assign(s, JSON.parse(readText(CONFIG))); } catch (e) { /* no older settings */ }
+  for (const k of Object.keys(s)) if (!(k in DEFAULTS)) delete s[k];
+  if (s.speakMenus === null) s.speakMenus = !screenReaderRunning();
+  return s;
+}
 function screenReaderRunning() {
   try {
     const [, out] = GLib.spawn_command_line_sync("pgrep -f -i -c /linda-|orca");
     return parseInt(new TextDecoder().decode(out), 10) > 0;
   } catch (e) { return false; }
 }
-function loadSettings() {
-  let s = Object.assign({}, DEFAULTS);
-  try { s = Object.assign(s, JSON.parse(readText(CONFIG))); } catch (e) { /* first run */ }
+function fillSettings(s) {
+  for (const k in DEFAULTS) if (!(k in s)) s[k] = DEFAULTS[k];
   if (s.speakMenus === null) s.speakMenus = !screenReaderRunning();
   if (!NS.DIFFICULTY[s.difficulty]) s.difficulty = "Normal";
   return s;
-}
-function saveSettings(s) {
-  try { GLib.mkdir_with_parents(CONFIG_DIR, 0o755); GLib.file_set_contents(CONFIG, JSON.stringify(s, null, 1)); } catch (e) { /* not saved */ }
 }
 
 // ---- Speech: a helper speaks with the voice chosen for all your apps. -----------
@@ -96,7 +109,8 @@ class Audio {
   }
   play(name, pan, vol) {
     if (!this.ok || !this.settings.sounds || this.playing.size > 24) return;
-    const pb = this.bin(name, pan || 0, vol === undefined ? 1 : vol);
+    const level = (name.startsWith("amb_") ? this.settings.ambientVolume : this.settings.effectsVolume) / 100;
+    const pb = this.bin(name, pan || 0, (vol === undefined ? 1 : vol) * level);
     if (!pb) return;
     const bus = pb.get_bus();
     bus.add_signal_watch();
@@ -149,9 +163,9 @@ function cairoPen(cr) {
 }
 
 // ---- Help --------------------------------------------------------------------------
-const HELP = `HOW TO PLAY SONA ARCADE QUEST
+const HELP = `HOW TO PLAY SONA ARCADE
 
-Five games in one app, for blind and sighted players. Every game talks, and
+Seven games in one app, for blind and sighted players. Every game talks, and
 its sounds come from the left or the right to show where things are. Use
 headphones if you can.
 
@@ -160,6 +174,20 @@ Escape or P: pause, with the choice to go back to the menu.
 L: look around.   S: score and status.   Q: quests.   R: repeat the last message.
 F1: the keys for this game.   F2: speech on or off.   F3: sound effects on or off.
 F4: music on or off.   Control Q: quit.
+
+SIGN IN, SAVING AND SCORES
+When the app opens, choose your profile, make a new one, or play as a guest.
+A profile keeps your settings, your scores and your saved games; a password
+is optional. In any game, pause with Escape and choose Save and quit. Next
+time, choose the game and then Continue your saved game. Closing the app in
+the middle of a game saves it too. The Scoreboard shows the ten best scores in
+every game on this computer. Guests' scores are not kept.
+
+SIMPLE KEYS, THE SAME IN EVERY GAME
+Arrow keys: move.   Space or Enter: the main action.   Escape or P: pause.
+H or F1: the keys for this game.   L: look.   S: score.   Q: quests.
+R: repeat the last message.   W: what is around you.
+F2 speech, F3 sound effects, F4 music: on or off.   Control Q: quit.
 
 LANTERN KEEP (adventure)
 You are Rowan the red panda, ranger of the valley lantern. Find the three crystals in
@@ -215,6 +243,24 @@ a high tick for up and a low tick for down. When you stop eating for a while,
 a double ping points to the nearest berry. A sunseed makes the beetles sleepy:
 walk into a snoring beetle to shoo it home for points.
 
+STACK FALL (falling blocks)
+Shapes of four squares fall into a well ten wide. Fill a whole row to clear
+it, and clear 100 rows to win. Left and Right move the shape; the click is
+lower on the left and higher on the right. Up turns it, B turns it the other
+way, Down moves it one step, Space or Enter drops it. The fit helper plays a
+soft chime when the shape would fit with no gaps under it, and a bright chime
+when dropping it would clear a row. W tells the height of each column. Bea the
+beaver builder cheers you on.
+
+MOON TILES (mahjong tile matching)
+Mahjong tiles are piled in layers in three gardens. Take away matching pairs
+of free tiles: a tile is free when nothing is on top of it and its left or
+right side is open. Any flower matches any flower, any season any season.
+Left and Right go through the free tiles, Up and Down to the free tiles above
+and below. Space or Enter chooses; choose its match to take both away.
+W tells which free tiles match. M finds a match for you. U takes back a pair.
+When no pair is left, Lotus the crane shuffles the tiles, up to three times.
+
 VOICES AND MUSIC
 Each character speaks in its own voice, with its own little sound first:
 Rowan, Old Thistle and the three bosses in Lantern Keep; Maple, Sprout, Tango
@@ -232,11 +278,14 @@ version 3 or later. All characters, places and music are original.`;
 
 // ---- The window ----------------------------------------------------------------------
 const KEYMAP = { Left: "left", KP_Left: "left", Right: "right", KP_Right: "right", Up: "up", KP_Up: "up", Down: "down", KP_Down: "down",
-  space: "act", Return: "enter", KP_Enter: "enter", b: "alt", y: "yes", n: "no", l: "look", s: "status", w: "around", q: "quests", period: "wait" };
+  space: "act", Return: "enter", KP_Enter: "enter", b: "alt", y: "yes", n: "no", l: "look", s: "status", w: "around", q: "quests", period: "wait",
+  m: "hint", u: "undo" };
 
 class Win {
   constructor(app) {
-    this.settings = loadSettings();
+    this.store = loadStore();
+    this.user = null;
+    this.settings = fillSettings(freshSettings());
     this.speaker = new Speaker();
     this.audio = new Audio(this.settings);
     this.game = null; this.info = null; this.paused = false;
@@ -250,11 +299,11 @@ class Win {
     this.win.connect("delete-event", () => { this.quit(); return false; });
     this.win.connect("focus-out-event", () => { if (this.game && !this.game.over && !this.paused && this.stack.get_visible_child_name() === "play") this.pause(); return false; });
     this.applyStyle();
-    this.menu();
+    this.signInPage();
     this.win.show_all();
     this.last = GLib.get_monotonic_time();
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => this.tick());
-    this.say("Welcome to " + NAME + ". Four games: Lantern Keep, Starfall Party, Boulder Peak and Comet Run. Use Tab or the arrow keys to choose.", true);
+    this.say("Welcome to " + NAME + ": seven games. Choose who is playing. Use Tab or the arrow keys to move.", true);
   }
   // -- helpers
   say(text, urgent, who) {
@@ -314,17 +363,88 @@ class Win {
       : "button:focus { outline: 3px solid #1c71d8; }";
     this.css.load_from_data(`* { font-size: ${size}px; } .title { font-size: ${size + 10}px; font-weight: bold; } button { padding: 10px; } ${colors}`);
   }
-  set(key, value) { this.settings[key] = value; saveSettings(this.settings); }
+  set(key, value) { this.settings[key] = value; this.persist(); }
+  persist() { if (this.user) saveStore(this.store); }
+  profile() { return this.user ? this.store.users[this.user] : null; }
+  entry(labelText, secret) {
+    const box = new Gtk.Box({ spacing: 8 });
+    const e = new Gtk.Entry({ visibility: !secret, activates_default: false });
+    const l = Gtk.Label.new_with_mnemonic(labelText); l.set_mnemonic_widget(e);
+    this.name(e, labelText.replace(/_/g, "").replace(/:$/, ""));
+    box.pack_start(l, false, false, 0); box.pack_start(e, true, true, 0);
+    return [box, e];
+  }
+  // -- sign in and profiles
+  signInPage() {
+    this.game = null;
+    this.audio.music("menu");
+    const names = Object.keys(this.store.users).sort((a, b) => (b === this.store.last) - (a === this.store.last) || a.localeCompare(b));
+    const people = names.map(n => this.button("Play as " + n.replace(/_/g, "__"), () => this.signIn(n), this.store.users[n].salt ? "Has a password" : "No password"));
+    const fresh = this.button("_New profile", () => this.newProfilePage(), "Make a profile to save your settings, scores and games");
+    this.page("signin", "Who is playing?", [
+      this.label(names.length ? "Choose your profile. Your settings, scores and saved games are kept in it." : "Make a profile to save your settings, scores and saved games, or play as a guest."),
+      ...people, fresh,
+      this.button("Play as a _guest", () => this.useProfile(null), "Nothing is saved"),
+      this.button("_Quit", () => this.quit())
+    ], people[0] || fresh);
+  }
+  signIn(name) {
+    const u = this.store.users[name];
+    if (!u.salt) { this.useProfile(name); return; }
+    const [box, e] = this.entry("_Password:", true);
+    const ok = this.button("_Sign in", () => {
+      if (hashPin(e.get_text(), u.salt) === u.hash) this.useProfile(name);
+      else { this.audio.play("no"); this.say("That password is not right. Try again.", true); e.set_text(""); e.grab_focus(); }
+    });
+    e.connect("activate", () => ok.clicked());
+    this.page("password", "Password for " + name, [box, ok, this.button("_Back", () => this.signInPage())], e);
+  }
+  newProfilePage() {
+    const [nb, name] = this.entry("_Name:", false);
+    const [pb, pin] = this.entry("_Password (you may leave it empty):", true);
+    const [pb2, pin2] = this.entry("_Type the password again:", true);
+    const make = this.button("_Make profile", () => {
+      const n = name.get_text().trim();
+      let err = "";
+      if (!n) err = "Type a name.";
+      else if (n.length > 30) err = "Use a shorter name, 30 letters or fewer.";
+      else if (Object.keys(this.store.users).some(k => k.toLowerCase() === n.toLowerCase())) err = "There is already a profile called " + n + ".";
+      else if (pin.get_text() !== pin2.get_text()) err = "The two passwords are not the same.";
+      if (err) { this.audio.play("no"); this.say(err, true); return; }
+      const salt = pin.get_text() ? GLib.uuid_string_random() : "";
+      this.store.users[n] = { salt, hash: salt ? hashPin(pin.get_text(), salt) : "", settings: fillSettings(freshSettings()), scores: {}, saves: {} };
+      this.useProfile(n);
+      this.say("Profile " + n + " made. Welcome!", true);
+    });
+    this.page("newprofile", "New profile", [nb, pb, pb2, make, this.button("_Back", () => this.signInPage())], name);
+  }
+  useProfile(name) {
+    this.user = name;
+    if (name) {
+      const u = this.store.users[name];
+      u.settings = fillSettings(u.settings || {}); u.scores = u.scores || {}; u.saves = u.saves || {};
+      this.settings = u.settings; this.store.last = name; saveStore(this.store);
+    } else this.settings = fillSettings(freshSettings());
+    this.audio.settings = this.settings;
+    this.audio.refreshMusic();
+    this.applyStyle();
+    this.menu();
+    this.say(name ? "Signed in as " + name + "." : "Playing as a guest. Nothing will be saved.", false);
+  }
+  best(id) { const p = this.profile(); return p && p.scores[id] && p.scores[id].length ? p.scores[id][0].score : 0; }
   // -- pages
   menu() {
     this.game = null;
     this.audio.music("menu");
-    const games = NS.GAMES.map((g, i) => this.button("_" + (i + 1) + " " + g.name, () => this.gamePage(g), g.kind + ". " + g.desc + (this.settings.best[g.id] ? " Best score " + this.settings.best[g.id] + "." : "")));
+    const games = NS.GAMES.map((g, i) => this.button("_" + (i + 1) + " " + g.name, () => this.gamePage(g), g.kind + ". " + g.desc + (this.best(g.id) ? " Your best score " + this.best(g.id) + "." : "") +
+      (this.profile() && this.profile().saves[g.id] ? " You have a saved game." : "")));
     this.page("menu", NAME, [
-      this.label("Choose a game. Every game can be played by sound alone or by sight."),
+      this.label((this.user ? "Signed in as " + this.user + ". " : "Playing as a guest. ") + "Choose a game. Every game can be played by sound alone or by sight."),
       ...games,
-      this.button("_Settings", () => this.settingsPage(), "Speech, sounds, music, colors and difficulty"),
-      this.button("_How to play", () => this.helpPage(), "Keys and sounds for all four games"),
+      this.button("Score_board", () => this.scoresPage(), "The best scores in every game on this computer"),
+      this.button("_Settings", () => this.settingsPage(), "Every setting: speech, voices, sounds, music, volumes, helpers, difficulty, colors and text size"),
+      this.button("_How to play", () => this.helpPage(), "Keys and sounds for all seven games"),
+      this.button(this.user ? "Sign _out" : "Sign _in", () => this.signInPage(), this.user ? "Choose another profile" : "Choose or make a profile"),
       this.button("_Quit", () => this.quit(), "Close " + NAME)
     ], games[0]);
   }
@@ -350,7 +470,9 @@ class Win {
   gamePage(info) {
     this.info = info;
     this.audio.music("menu");
-    const play = this.button("_Play", () => this.start(), "Start " + info.name);
+    const play = this.button("_Play a new game", () => this.start(), "Start " + info.name);
+    const saved = this.profile() && this.profile().saves[info.id];
+    const cont = saved ? this.button("_Continue your saved game", () => this.start(saved), "Carry on where you saved") : null;
     const extra = [];
     if (info.id === "party") {
       extra.push(this.combo("_People playing:", [[1, "1 person"], [2, "2 people"], [3, "3 people"], [4, "4 people"]], this.settings.humans, v => this.set("humans", Number(v))));
@@ -358,45 +480,89 @@ class Win {
       extra.push(this.combo("_Rounds:", [[5, "5 rounds, short"], [10, "10 rounds"], [15, "15 rounds, long"]], this.settings.rounds, v => this.set("rounds", Number(v))));
     }
     if (info.id === "keep") extra.push(this.check("_Easy aim: the staff turns to a monster next to you", "easyAim"));
-    if (info.id === "peak") extra.push(this.check("Ladder _beacon: a soft ping from the nearest ladder up", "beacon"));
-    if (info.id === "maze") extra.push(this.check("Berry _beacon: a soft ping toward the nearest berry", "beacon"));
+    if (info.id === "peak") extra.push(this.check("Ladder _beacon: a soft ping from the nearest ladder up", "peakBeacon"));
+    if (info.id === "maze") extra.push(this.check("Berry _beacon: a soft ping toward the nearest berry", "mazeBeacon"));
+    if (info.id === "stack") extra.push(this.check("_Fit helper: a chime when the shape fits snugly or clears a row", "fitHelp"));
     this.page("game", info.name, [
       this.label(info.kind + ". " + info.desc),
       this.label("Keys: " + info.keys),
+      ...(cont ? [cont] : []),
       play,
       this.combo("_Difficulty:", [["Easy", "Easy"], ["Normal", "Normal"], ["Hard", "Hard"]], this.settings.difficulty, v => this.set("difficulty", v)),
       ...extra,
       this.button("_Learn the sounds", () => this.soundsPage(info), "Hear each sound in this game and what it means"),
+      this.button("Score_board", () => this.scoresPage(info), "Best scores in " + info.name),
       this.button("_Back", () => this.menu(), "Back to the list of games")
-    ], play);
+    ], cont || play);
   }
   soundsPage(info) {
     const list = NS.SOUND_GUIDE[info.id].map(([snd, meaning]) => this.button(meaning, () => { this.audio.play(snd); }, "Plays the sound"));
     this.page("sounds", "Sounds of " + info.name, [this.label("Press a button to hear its sound."), ...list, this.button("_Back", () => this.gamePage(info))], list[0]);
   }
+  scale(labelText, key, after) {
+    const sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5);
+    sc.set_value(this.settings[key]);
+    this.name(sc, labelText.replace(/_/g, "").replace(/:$/, ""));
+    sc.connect("value-changed", () => { this.set(key, Math.round(sc.get_value())); if (after) after(); });
+    const box = new Gtk.Box({ spacing: 8 });
+    const l = Gtk.Label.new_with_mnemonic(labelText); l.set_mnemonic_widget(sc);
+    box.pack_start(l, false, false, 0); box.pack_start(sc, true, true, 0);
+    return box;
+  }
   settingsPage() {
     const s = this.settings;
-    const vol = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5);
-    vol.set_value(s.musicVolume);
-    this.name(vol, "Music volume");
-    vol.connect("value-changed", () => { this.set("musicVolume", Math.round(vol.get_value())); this.audio.musicVolume(); });
-    const volBox = new Gtk.Box({ spacing: 8 });
-    const vl = Gtk.Label.new_with_mnemonic("Music _volume:"); vl.set_mnemonic_widget(vol);
-    volBox.pack_start(vl, false, false, 0); volBox.pack_start(vol, true, true, 0);
     const back = this.button("_Back", () => this.menu());
-    this.page("settings", "Settings", [
+    const reset = this.button("_Reset every setting to normal", () => {
+      for (const k in DEFAULTS) s[k] = DEFAULTS[k];
+      fillSettings(s); this.persist(); this.applyStyle(); this.audio.refreshMusic(); this.settingsPage(); this.say("Every setting is back to normal.", true);
+    });
+    this.page("settings", "Settings" + (this.user ? " for " + this.user : ""), [
+      this.label(this.user ? "Changes are saved in your profile right away." : "You are a guest: these settings last until you close the app."),
+      this.label("Speech", true),
       this.check("_Speak game messages", "speech", () => { if (!s.speech) this.speaker.stop(); }),
-      this.check("Speak _menu buttons as you move (turn off if your screen reader reads them)", "speakMenus"),
-      this.check("Sound _effects", "sounds"),
       this.check("_Character voices: each character speaks in its own voice", "voices"),
-      this.check("_Background sounds: birds, wind, drips and crickets", "ambient"),
+      this.combo("Speech s_peed:", [[140, "Slow"], [175, "Normal"], [215, "Fast"], [260, "Very fast"]], s.rate, v => this.set("rate", Number(v))),
+      this.check("Speak _menu buttons as you move (turn off if your screen reader reads them)", "speakMenus"),
+      this.label("Sound", true),
+      this.check("Sound _effects", "sounds"),
+      this.scale("_Effects volume:", "effectsVolume", () => this.audio.play("click")),
       this.check("M_usic", "music", () => this.audio.refreshMusic()),
-      volBox,
-      this.combo("Speech _speed:", [[140, "Slow"], [175, "Normal"], [215, "Fast"], [260, "Very fast"]], s.rate, v => this.set("rate", Number(v))),
+      this.scale("Music _volume:", "musicVolume", () => this.audio.musicVolume()),
+      this.check("_Background sounds: birds, wind, drips and crickets", "ambient"),
+      this.scale("Back_ground volume:", "ambientVolume", () => this.audio.play("amb_bird")),
+      this.label("Playing", true),
+      this.combo("_Difficulty:", [["Easy", "Easy"], ["Normal", "Normal"], ["Hard", "Hard"]], s.difficulty, v => this.set("difficulty", v)),
+      this.check("Lantern Keep: easy _aim", "easyAim"),
+      this.check("Boulder Peak: ladder _beacon", "peakBeacon"),
+      this.check("Moonberry Maze: be_rry beacon", "mazeBeacon"),
+      this.check("Stack Fall: _fit helper", "fitHelp"),
+      this.combo("Starfall Party: _people playing:", [[1, "1 person"], [2, "2 people"], [3, "3 people"], [4, "4 people"]], s.humans, v => this.set("humans", Number(v))),
+      this.combo("Starfall Party: _board:", [[0, "Moonlit Garden"], [1, "Frosty Pier"], [2, "Ember Picnic"]], s.board, v => this.set("board", Number(v))),
+      this.combo("Starfall Party: _rounds:", [[5, "5 rounds"], [10, "10 rounds"], [15, "15 rounds"]], s.rounds, v => this.set("rounds", Number(v))),
+      this.label("Look", true),
       this.check("_High contrast", "contrast", () => this.applyStyle()),
       this.check("_Large text", "large", () => this.applyStyle()),
-      back
+      reset, back
     ], back);
+  }
+  scoresPage(only) {
+    const lines = [];
+    for (const g of NS.GAMES) {
+      if (only && g.id !== only.id) continue;
+      const all = [];
+      for (const [n, u] of Object.entries(this.store.users)) for (const sc of (u.scores && u.scores[g.id]) || []) all.push(Object.assign({ who: n }, sc));
+      all.sort((a, b) => b.score - a.score);
+      lines.push(g.name.toUpperCase());
+      if (!all.length) lines.push("No scores yet.");
+      all.slice(0, 10).forEach((sc, k) => lines.push((k + 1) + ". " + sc.who + ": " + sc.score + (sc.won ? ", won" : "") + ", " + sc.date));
+      lines.push("");
+    }
+    if (!this.user) lines.push("You are a guest, so your scores are not kept. Sign in to put them on the scoreboard.");
+    const view = new Gtk.TextView({ editable: false, cursor_visible: true, wrap_mode: Gtk.WrapMode.WORD });
+    view.get_buffer().set_text(lines.join("\n"), -1);
+    this.name(view, "Scoreboard");
+    const back = this.button("_Back", () => only ? this.gamePage(only) : this.menu());
+    this.page("scores", only ? "Scoreboard: " + only.name : "Scoreboard", [view, back], view);
   }
   helpPage() {
     const view = new Gtk.TextView({ editable: false, cursor_visible: true, wrap_mode: Gtk.WrapMode.WORD });
@@ -406,12 +572,17 @@ class Win {
     this.page("help", "How to play", [view, back], view);
   }
   // -- playing
-  start() {
+  start(saved) {
     const info = this.info, s = this.settings;
-    this.game = info.make({ seed: Date.now() % 1000000, difficulty: s.difficulty, humans: s.humans, rounds: s.rounds, board: s.board, easyAim: s.easyAim, beacon: s.beacon, ambient: s.ambient });
+    const opts = { seed: Date.now() % 1000000, difficulty: s.difficulty, humans: s.humans, rounds: s.rounds, board: s.board, easyAim: s.easyAim,
+      beacon: info.id === "peak" ? s.peakBeacon : s.mazeBeacon, fitHelp: s.fitHelp, ambient: s.ambient };
+    this.game = null;
+    if (saved) { try { this.game = NS.loadGame(info, opts, saved); } catch (e) { log(e); this.game = null; } }
+    if (!this.game) this.game = info.make(opts);
+    if (this.profile()) { delete this.profile().saves[info.id]; this.persist(); }
     this.paused = false;
     this.area = new Gtk.DrawingArea({ can_focus: true, hexpand: true, vexpand: true });
-    this.name(this.area, info.name, "Game screen. Press F1 for the keys.");
+    this.name(this.area, info.name, "Game screen. Press H for the keys.");
     this.area.connect("draw", (_a, cr) => {
       try { NS.drawGame(this.game, cairoPen(cr), this.area.get_allocated_width(), this.area.get_allocated_height(), this.settings.contrast); }
       catch (e) { log(e); }
@@ -430,9 +601,8 @@ class Win {
     this.stack.set_visible_child_name("play");
     this.win.set_title(info.name + " - " + NAME);
     this.area.grab_focus();
-    this.audio.music(info.id);
-    this.say(this.game.intro(), true);
-    this.game.song = info.id;
+    this.audio.music(this.game.song || info.id);
+    if (!saved) { this.say(this.game.intro(), true); this.game.song = this.game.song || info.id; }
     this.flush();
     this.last = GLib.get_monotonic_time();
   }
@@ -458,13 +628,22 @@ class Win {
   overPage() {
     const g = this.game, id = this.info.id;
     let text = (g.won ? "You won! " : "Game over. ") + "Score " + g.score + ".";
-    if (g.score > (this.settings.best[id] || 0)) { this.settings.best[id] = g.score; saveSettings(this.settings); text += " A new best score!"; }
-    else if (this.settings.best[id]) text += " Your best is " + this.settings.best[id] + ".";
+    const p = this.profile();
+    if (p) {
+      const old = this.best(id);
+      const list = p.scores[id] = p.scores[id] || [];
+      const d = GLib.DateTime.new_now_local();
+      list.push({ score: g.score, won: !!g.won, date: d.format("%e %B %Y").trim() });
+      list.sort((a, b) => b.score - a.score); list.splice(10);
+      delete p.saves[id];
+      this.persist();
+      text += g.score > old ? " A new best score for you!" : old ? " Your best is " + old + "." : "";
+    } else text += " Sign in to keep your scores on the scoreboard.";
     this.overShown = false;
     this.game = null;
     const again = this.button("Play _again", () => this.start());
     this.audio.music("menu");
-    this.page("over", this.info.name, [this.label(text), again, this.button("_Back to the menu", () => this.menu())], again);
+    this.page("over", this.info.name, [this.label(text), again, this.button("Score_board", () => this.scoresPage(this.info)), this.button("_Back to the menu", () => this.menu())], again);
     this.say(text, false);
   }
   pause() {
@@ -472,11 +651,26 @@ class Win {
     this.audio.play("pause");
     this.speaker.stop();
     const resume = this.button("_Resume", () => this.resume());
-    this.page("pause", "Paused", [resume, this.button("_Keys for this game", () => this.say(this.info.keys, true)),
-      this.button("_Quit to the menu", () => { this.game = null; this.menu(); })], resume);
-    this.say("Paused. Resume, keys, or quit to the menu.", true);
+    this.page("pause", "Paused", [resume,
+      this.button("_Save and quit to the menu", () => this.saveAndQuit(), "Continue this game later from its page"),
+      this.button("_Keys for this game", () => this.say(this.info.keys, true)),
+      this.button("_Settings", () => this.settingsPage()),
+      this.button("_Quit to the menu without saving", () => { this.game = null; this.menu(); })], resume);
+    this.say("Paused. Resume, save and quit, keys, settings, or quit without saving.", true);
+  }
+  saveAndQuit() {
+    const p = this.profile();
+    if (!p) { this.audio.play("no"); this.say("Guests cannot save. Sign in to save your games.", true); return; }
+    if (!NS.canSave(this.game)) { this.audio.play("no"); this.say("You can save this game between turns. Resume and try again after this turn.", true); return; }
+    p.saves[this.info.id] = NS.saveGame(this.game);
+    this.persist();
+    this.game = null;
+    this.audio.play("yes");
+    this.menu();
+    this.say("Saved. Choose " + this.info.name + " and Continue to carry on.", true);
   }
   resume() {
+    if (!this.game) { this.menu(); return; }
     this.paused = false;
     this.stack.set_visible_child_name("play");
     this.win.set_title(this.info.name + " - " + NAME);
@@ -499,18 +693,20 @@ class Win {
         const page = this.stack.get_visible_child_name();
         if (page === "pause") this.resume();
         else if (page === "sounds") this.gamePage(this.info);
-        else if (page !== "menu" && page !== "play") this.menu();
+        else if (page === "password" || page === "newprofile") this.signInPage();
+        else if (page !== "menu" && page !== "play" && page !== "signin") this.menu();
         return true;
       }
       return false;
     }
     if (this.game.over) return true;
     if (name === "Escape" || name === "p" || name === "P") { this.pause(); return true; }
-    if (name === "F1") { this.say(this.info.keys, true); return true; }
+    if (name === "F1" || name === "h" || name === "H") { this.say(this.info.keys + " In every game: Escape pauses, R repeats, H tells these keys.", true); return true; }
     if (name === "r" || name === "R") { this.say(this.lastText || "", true); return true; }
     let action = KEYMAP[name] || KEYMAP[name.toLowerCase()];
     if (/^(KP_)?[0-9]$/.test(name)) action = "d" + name.slice(-1);
-    if (this.info.id === "party" && action === "enter" && !(this.game.mini && this.game.mini.kind === "count")) action = "act";
+    // Enter does the main action, like Space (but types the answer in Coin Count).
+    if (action === "enter" && !(this.info.id === "party" && this.game.mini && this.game.mini.kind === "count")) action = "act";
     if (!action) return false;
     this.game.press(action);
     this.flush();
@@ -518,7 +714,9 @@ class Win {
     return true;
   }
   quit() {
-    saveSettings(this.settings);
+    // Closing in the middle of a game saves it, for a signed-in player.
+    if (this.game && this.profile() && NS.canSave(this.game)) { this.profile().saves[this.info.id] = NS.saveGame(this.game); }
+    this.persist();
     this.audio.stopAll();
     this.speaker.close();
     this.win.get_application().quit();
@@ -528,10 +726,17 @@ class Win {
 // A self-test for hidden screens: SONA_ARCADE_SELFTEST=<folder> plays each game
 // a little, saves a picture of it in the folder, and quits.
 function selfTest(w, dir) {
-  const plans = { keep: ["up", "up", "left", "act", "look", "around", "quests", "alt"], party: ["act"], peak: ["right", "right", "act", "look"], comet: ["left", "act", "down", "look"], maze: ["left", "up", "around", "look", "quests", "right"] };
+  const plans = { keep: ["up", "up", "left", "act", "look", "around", "quests", "alt"], party: ["act"], peak: ["right", "right", "act", "look"], comet: ["left", "act", "down", "look"], maze: ["left", "up", "around", "look", "quests", "right"],
+    stack: ["left", "up", "look", "around", "act", "right", "act"], tiles: ["right", "right", "act", "down", "hint", "act", "act", "undo", "look"] };
+  // Make a profile, change a setting, and save and continue a game.
+  w.newProfilePage();
+  w.store.users.Tester = { salt: "", hash: "", settings: fillSettings(freshSettings()), scores: {}, saves: {} };
+  w.useProfile("Tester");
+  w.set("effectsVolume", 70); w.settingsPage();
+  if (loadStore().users.Tester.settings.effectsVolume !== 70) print("SELFTEST FAIL settings not saved");
   let i = 0;
   const next = () => {
-    if (i >= NS.GAMES.length) { w.settingsPage(); w.helpPage(); w.menu(); print("SELFTEST OK " + NS.GAMES.length + " games"); w.quit(); return false; }
+    if (i >= NS.GAMES.length) { w.scoresPage(); w.settingsPage(); w.helpPage(); w.signInPage(); w.menu(); print("SELFTEST OK " + NS.GAMES.length + " games"); w.quit(); return false; }
     const info = NS.GAMES[i++];
     w.gamePage(info); w.soundsPage(info); w.gamePage(info); w.start();
     for (const a of plans[info.id]) { w.game.press(a); for (let k = 0; k < 20; k++) w.game.tick(0.05); w.flush(); }
@@ -541,6 +746,14 @@ function selfTest(w, dir) {
     surf.writeToPNG(GLib.build_filenamev([dir, info.id + ".png"]));
     cr.$dispose();
     w.pause(); w.resume();
+    if (info.id !== "party") {
+      w.pause(); w.saveAndQuit();
+      if (!loadStore().users.Tester.saves[info.id]) print("SELFTEST FAIL no save for " + info.id);
+      w.gamePage(info); w.start(loadStore().users.Tester.saves[info.id]);
+      if (!w.game) print("SELFTEST FAIL continue " + info.id);
+    }
+    w.game.over = true; w.game.won = false; w.overPage();
+    if (!loadStore().users.Tester.scores[info.id]) print("SELFTEST FAIL no score for " + info.id);
     print("played " + info.name + ": " + w.lastText.slice(0, 80));
     return true;
   };

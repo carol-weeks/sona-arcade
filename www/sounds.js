@@ -249,6 +249,32 @@ var SOUND_DEFS = (function () {
   d.maze_acorn = () => arp([1047, 1319, 1568, 2093, 2637], 0.06, 0.3, 0.22, "square", 8);
   d.maze_acorn_here = () => arp([1568, 2093, 1568, 2093], 0.09, 0.12, 0.2, "tri", 12);
   d.maze_acorn_gone = () => t(1568, 0.6, 0.2, "tri", 4, 400);
+  // Stack Fall
+  for (let c = 0; c < 10; c++) d["stack_col_" + c] = () => t(262 * Math.pow(2, c * 2 / 12), 0.06, 0.28, "tri", 30);
+  d.stack_new = () => m([[0, t(660, 0.06, 0.2, "sine", 25)], [0.05, t(990, 0.08, 0.15, "sine", 25)]]);
+  d.stack_turn = () => m([[0, nz(0.03, 0.3, 120, 2, false, 90)], [0, t(1500, 0.05, 0.18, "square", 40, 1800)]]);
+  d.stack_down = () => t(300, 0.04, 0.2, "tri", 50, 250);
+  d.stack_drop = () => t(900, 0.15, 0.3, "square", 10, 200);
+  d.stack_lock = () => m([[0, t(110, 0.12, 0.45, "sine", 20, 80)], [0, nz(0.06, 0.3, 60, 4, false, 91)]]);
+  d.stack_fit = () => m([[0, t(1319, 0.12, 0.18, "sine", 12)], [0.06, t(1760, 0.14, 0.14, "sine", 12)]]);
+  d.stack_clear_hint = () => arp([1568, 2093, 2637], 0.04, 0.12, 0.18, "sine", 14);
+  d.stack_clear_1 = () => arp([523, 784], 0.06, 0.2, 0.28, "square", 10);
+  d.stack_clear_2 = () => arp([523, 659, 784, 1047], 0.06, 0.22, 0.28, "square", 9);
+  d.stack_clear_3 = () => arp([523, 659, 784, 1047, 1319, 1568], 0.06, 0.25, 0.26, "square", 8);
+  d.stack_clear_4 = () => m([...[523, 659, 784, 1047, 1319, 1568, 2093].map((f, i) => [i * 0.06, t(f, 0.3, 0.24, "square", 6)]), [0.45, nz(0.8, 0.2, 3, 6, false, 92)]]);
+  d.voice_bea = () => m([[0, t(700, 0.08, 0.25, "square", 18, 600)], [0.1, nz(0.06, 0.3, 60, 3, false, 93)], [0.17, nz(0.06, 0.3, 60, 3, false, 94)]]);
+  // Moon Tiles
+  d.tile_dots = () => m([[0, nz(0.02, 0.3, 150, 1, false, 95)], [0, t(1200, 0.07, 0.22, "sine", 30)]]);
+  d.tile_bamboo = () => m([[0, nz(0.02, 0.3, 150, 1, false, 96)], [0, t(800, 0.08, 0.22, "tri", 30)]]);
+  d.tile_characters = () => m([[0, nz(0.02, 0.3, 150, 1, false, 97)], [0, t(560, 0.08, 0.22, "tri", 30)]]);
+  d.tile_honor = () => m([[0, nz(0.02, 0.3, 150, 1, false, 98)], [0, t(392, 0.1, 0.25, "sine", 25)], [0, t(588, 0.1, 0.12, "sine", 25)]]);
+  d.tile_select = () => m([[0, nz(0.03, 0.4, 100, 1, false, 99)], [0.02, t(988, 0.1, 0.25, "sine", 15)]]);
+  d.tile_unselect = () => t(700, 0.08, 0.2, "sine", 20, 500);
+  d.tile_match = () => m([[0, nz(0.04, 0.4, 80, 1, false, 100)], [0.04, nz(0.04, 0.4, 80, 1, false, 101)], ...[784, 1175, 1568].map((f, i) => [0.08 + i * 0.07, t(f, 0.3, 0.2, "sine", 7)])]);
+  d.tile_hint = () => arp([1568, 1319, 1568], 0.08, 0.12, 0.2, "sine", 14);
+  d.tile_undo = () => arp([988, 784, 659], 0.06, 0.12, 0.2, "tri", 14);
+  d.tile_shuffle = () => m([0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((o, i) => [o, nz(0.03, 0.35, 100, 1, false, 102 + i)]));
+  d.voice_lotus = () => m([[0, t(880, 0.4, 0.2, "sine", 3, 1100)], [0.2, t(1100, 0.35, 0.15, "sine", 3, 880)]]);
   return d;
 })();
 var SOUND_NAMES = Object.keys(SOUND_DEFS);
@@ -282,6 +308,10 @@ var MUSIC = {
     bass: "G2 G2 . G2 D3 D3 . D3 | C3 C3 . C3 G2 G2 . G2 | A2 A2 . A2 E3 E3 . E3 | D3 D3 . D3 F#2 F#2 . F#2 | G2 G2 . G2 D3 D3 . D3 | C3 C3 . C3 E3 E3 . E3 | D3 D3 . D3 D2 D2 . D2 | G2 G2 . G2 G2 . . .", drums: "khshkhsh", vol: 0.42 },
   victory: { bpm: 120, lead: "C5 E5 G5 C6 - - G5 - | A5 - B5 - C6 - - - | F5 A5 C6 F6 - - C6 - | D6 - E6 - F6 - - - | E6 - D6 - C6 - B5 - | A5 - B5 - C6 - G5 - | A5 B5 C6 D6 E6 - D6 - | C6 - - - - - - -",
     bass: "C3 . G3 . C3 . G3 . | F2 . C3 . F2 . C3 . | F2 . C3 . F2 . C3 . | Bb2 . F3 . Bb2 . F3 . | C3 . G3 . A2 . E3 . | F2 . C3 . G2 . D3 . | F2 . G2 . G2 . G2 . | C3 . G2 . C3 - - -", drums: "k.h.s.h.", vol: 0.45 },
+  stack: { bpm: 126, lead: "F5 - A5 - C6 - A5 . | Bb5 A5 G5 - F5 - - . | G5 - Bb5 - D6 - C6 . | A5 - - - . . . . | F5 - A5 - C6 - D6 C6 | Bb5 - G5 - E5 - C5 - | D5 E5 F5 G5 A5 - G5 - | F5 - - - . . . .",
+    bass: "F2 . C3 . F2 . C3 . | Bb2 . F3 . Bb2 . F3 . | G2 . D3 . G2 . D3 . | C3 . G3 . C3 . E3 . | F2 . C3 . F2 . A2 . | G2 . D3 . C3 . G3 . | Bb2 . F3 . C3 . E3 . | F2 . C3 . F2 . . .", drums: "k.hsk.hs", vol: 0.42 },
+  tiles: { bpm: 76, lead: "E5 - G5 - A5 - - - | G5 - E5 - D5 - - - | E5 - D5 - C5 - A4 - | C5 - - - . . . . | A4 - C5 - D5 - - - | E5 - G5 - E5 - - - | D5 - C5 - A4 - G4 - | A4 - - - . . . .",
+    bass: "A2 - - - E3 - - - | C3 - - - G3 - - - | A2 - - - E3 - - - | D3 - - - A2 - - - | F2 - - - C3 - - - | C3 - - - G2 - - - | D3 - - - E3 - - - | A2 - - - A2 - - -", drums: "........", vol: 0.4 },
   comet: { bpm: 152, lead: "E5 G5 B5 E6 D6 B5 G5 B5 | C6 - B5 - A5 - G5 - | F#5 A5 B5 D6 C#6 B5 A5 F#5 | G5 - A5 - B5 - - - | E5 G5 B5 E6 D6 B5 G5 B5 | C6 - D6 - E6 - C6 - | B5 A5 G5 F#5 G5 A5 B5 D6 | E6 - - - . . . .",
     bass: "E3 E3 . E3 B2 B2 . B2 | C3 C3 . C3 G2 G2 . G2 | D3 D3 . D3 A2 A2 . A2 | G2 G2 . G2 B2 B2 . B2 | E3 E3 . E3 B2 B2 . B2 | A2 A2 . A2 C3 C3 . C3 | D3 D3 . D3 B2 B2 . B2 | E3 E3 . E3 E2 . . .", drums: "khshkhsh", vol: 0.45 }
 };
@@ -340,6 +370,11 @@ var SOUND_GUIDE = {
     ["warn_wall", "A wall ahead in that lane."], ["now_wall", "A wall in front of you: change lanes now!"], ["warn_spring", "A spring ahead. Run onto it for a big bounce."], ["bubble", "A bubble: 3 sparks."], ["warn_bolt", "A crackle: lightning will strike that lane. Get out of it!"], ["now_bolt", "Lightning strikes!"],
     ["warn_gust", "A gust of wind is coming from this side. It will push you one lane."], ["gust_push", "The gust pushed you."],
     ["cleared", "You cleared the spikes."], ["lose_sparks", "Hit! You lost your sparks but kept your life."], ["crash", "Hit! You lost a life."]],
+  stack: [["voice_bea", "Bea the beaver builder."], ["stack_new", "A new shape appears."], ["stack_col_0", "Moving: a low click on the left side."], ["stack_col_9", "Moving: a high click on the right side."],
+    ["stack_turn", "The shape turned."], ["bump", "The wall or the stack is in the way."], ["stack_fit", "Fit helper: the shape fits snugly here, with no gaps under it."],
+    ["stack_clear_hint", "Fit helper: dropping here will clear a row!"], ["stack_drop", "Dropped."], ["stack_lock", "The shape is down."], ["stack_clear_1", "One row cleared."], ["stack_clear_4", "Four rows cleared at once!"]],
+  tiles: [["voice_lotus", "Lotus the crane."], ["tile_dots", "A dots tile."], ["tile_bamboo", "A bamboo tile."], ["tile_characters", "A characters tile."], ["tile_honor", "A wind, dragon, flower or season tile."],
+    ["tile_select", "Tile chosen."], ["tile_match", "A matching pair taken away."], ["buzz", "Not a match."], ["tile_hint", "A match hint."], ["tile_undo", "Took back a pair."], ["tile_shuffle", "The tiles are shuffled."]],
   maze: [["voice_kip", "Kip the hamster's squeak."], ["amb_cricket", "Crickets in the garden."], ["maze_berry", "Kip eats a glowberry."], ["bump", "A hedge: Kip stops."], ["maze_open_left", "A tick on the left: you can go left."], ["maze_open_right", "A tick on the right: you can go right."],
     ["maze_open_up", "A high tick: you can go up."], ["maze_open_down", "A low tick: you can go down."], ["maze_beacon_left", "The berry beacon: the nearest berry is this way. High means up, low means down."],
     ["maze_chirp_0", "Snip's chirp."], ["maze_chirp_1", "Clatter's clicks."], ["maze_chirp_2", "Bumble's buzz."], ["maze_chirp_3", "Whirr's whistle."],

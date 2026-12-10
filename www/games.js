@@ -52,7 +52,9 @@ var CHARACTERS = {
   dot: { name: "Dot", pitch: 85, rate: 1.0, call: "voice_dot" },
   skye: { name: "Skye", pitch: 40, rate: 1.25, call: "voice_skye" },
   kip: { name: "Kip", pitch: 75, rate: 1.1, call: "voice_kip" },
-  pipkin: { name: "Pipkin", pitch: 95, rate: 1.2, call: "voice_pipkin" }
+  pipkin: { name: "Pipkin", pitch: 95, rate: 1.2, call: "voice_pipkin" },
+  bea: { name: "Bea", pitch: 20, rate: 1.05, call: "voice_bea" },
+  lotus: { name: "Lotus", pitch: 10, rate: 0.9, call: "voice_lotus" }
 };
 
 var GameBase = class {
@@ -1799,6 +1801,380 @@ var MazeGame = class extends GameBase {
   }
 };
 
+// ---- 6. Stack Fall: a falling-blocks game -----------------------------------------
+// Shapes of four squares fall into a well 10 wide and 20 deep. Fill a whole
+// row to clear it. Bea the beaver builder cheers you on.
+var STACK_W = 10, STACK_H = 20;
+var STACK_SHAPES = {
+  bar: { name: "long bar", cells: [[0, 1], [1, 1], [2, 1], [3, 1]], size: 4 },
+  square: { name: "square", cells: [[0, 0], [1, 0], [0, 1], [1, 1]], size: 2 },
+  tee: { name: "tee", cells: [[1, 0], [0, 1], [1, 1], [2, 1]], size: 3 },
+  hookL: { name: "left hook", cells: [[0, 0], [0, 1], [1, 1], [2, 1]], size: 3 },
+  hookR: { name: "right hook", cells: [[2, 0], [0, 1], [1, 1], [2, 1]], size: 3 },
+  stepL: { name: "left step", cells: [[0, 0], [1, 0], [1, 1], [2, 1]], size: 3 },
+  stepR: { name: "right step", cells: [[1, 0], [2, 0], [0, 1], [1, 1]], size: 3 }
+};
+var STACK_TURN = ["pointing up", "pointing right", "pointing down", "pointing left"];
+
+var StackGame = class extends GameBase {
+  constructor(opts) {
+    super(opts);
+    this.title = "Stack Fall";
+    this.grid = []; for (let y = 0; y < STACK_H; y++) this.grid.push(new Array(STACK_W).fill(""));
+    this.lines = 0; this.lvl = 1; this.bag = []; this.fitHelp = this.opts.fitHelp !== false;
+    this.fours = 0; this.doubles = 0; this.questFour = false; this.questDoubles = false;
+    this.next = this.draw();
+    this.fallT = 0; this.lockT = 0; this.moves = 0; this.started = 1;
+    this.spawn(true);
+    this.music("stack");
+  }
+  intro() {
+    return "Stack Fall. Shapes of four squares fall into the well. Fill a whole row from left to right to clear it. Clear 100 rows to win. " +
+      "Left and Right move the shape. Up turns it. Down moves it down one step. Space drops it all the way. " +
+      "The click when you move is lower on the left and higher on the right. A soft chime means the shape fits snugly here; a bright chime means dropping here clears a row. " +
+      "L describes the shape and where it will land. W tells the height of every column.";
+  }
+  draw() {
+    if (!this.bag.length) { this.bag = Object.keys(STACK_SHAPES); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
+    return this.bag.pop();
+  }
+  cells(p) {
+    p = p || this.piece;
+    const sh = STACK_SHAPES[p.kind], n = sh.size;
+    return sh.cells.map(([x, y]) => {
+      let cx = x, cy = y;
+      for (let r = 0; r < p.turn; r++) { const t = cx; cx = n - 1 - cy; cy = t; }
+      return [p.x + cx, p.y + cy];
+    });
+  }
+  fits(p) { return this.cells(p).every(([x, y]) => x >= 0 && x < STACK_W && y < STACK_H && (y < 0 || !this.grid[y][x])); }
+  spawn(first) {
+    const kind = this.next; this.next = this.draw();
+    this.piece = { kind, turn: 0, x: kind === "square" ? 4 : 3, y: kind === "bar" ? -1 : 0 };
+    this.lockT = 0; this.moves = 0;
+    if (!this.fits(this.piece)) { this.finish(false); return; }
+    this.snd("stack_new", this.pan(), 0.6);
+    this.say(STACK_SHAPES[kind].name + (first ? "" : ". Next: " + STACK_SHAPES[this.next].name), false);
+    this.hint();
+  }
+  pan() { const xs = this.cells().map(c => c[0]); return ((Math.min(...xs) + Math.max(...xs)) / 2 - 4.5) / 4.5 * 0.9; }
+  speed() { return Math.max(0.07, 0.85 * Math.pow(0.85, this.lvl - 1)) / this.level; }
+  dropDistance() { let d = 0; const p = Object.assign({}, this.piece); while (true) { p.y++; if (!this.fits(p)) return d; d++; } }
+  colText() { const xs = this.cells().map(c => c[0]); const a = Math.min(...xs) + 1, b = Math.max(...xs) + 1; return a === b ? "column " + a : "columns " + a + " to " + b; }
+  heights() {
+    const h = [];
+    for (let x = 0; x < STACK_W; x++) { let y = 0; while (y < STACK_H && !this.grid[y][x]) y++; h.push(STACK_H - y); }
+    return h;
+  }
+  holes(grid) { let n = 0; for (let x = 0; x < STACK_W; x++) { let roof = false; for (let y = 0; y < STACK_H; y++) { if (grid[y][x]) roof = true; else if (roof) n++; } } return n; }
+  // The fit helper: would a drop here leave no new gaps, or clear a row?
+  hint() {
+    if (!this.fitHelp || !this.piece) return;
+    const d = this.dropDistance(), p = Object.assign({}, this.piece, { y: this.piece.y + d });
+    const g = this.grid.map(r => r.slice());
+    for (const [x, y] of this.cells(p)) if (y >= 0) g[y][x] = "x";
+    if (g.some(r => r.every(c => c))) this.snd("stack_clear_hint", this.pan(), 0.55);
+    else if (this.holes(g) <= this.holes(this.grid)) this.snd("stack_fit", this.pan(), 0.4);
+  }
+  look() {
+    const p = this.piece;
+    return "A " + STACK_SHAPES[p.kind].name + ", " + STACK_TURN[p.turn] + ", over " + this.colText() + ". It can drop " + plural(this.dropDistance(), "row") + ". Next: " + STACK_SHAPES[this.next].name + ". " + this.surface();
+  }
+  surface() {
+    const h = this.heights();
+    return "Column heights from left to right: " + h.join(", ") + ". " + plural(this.holes(this.grid), "gap") + " under the stack.";
+  }
+  status() { return "Score " + this.score + ". Level " + this.lvl + ". " + plural(this.lines, "row") + " cleared of 100."; }
+  quests() {
+    return "Main quest: clear 100 rows. " + (100 - this.lines) + " to go; level " + (this.lvl + 1) + " in " + (10 - this.lines % 10) + " rows. " +
+      "Quest: clear 4 rows with one shape. " + (this.questFour ? "Done!" : "Not yet.") + " Quest: clear 2 or more rows at once, 5 times. " + (this.questDoubles ? "Done!" : this.doubles + " of 5.");
+  }
+  press(a) {
+    if (this.over || !this.piece) return;
+    if (a === "look") { this.say(this.look(), true); return; }
+    if (a === "status") { this.say(this.status(), true); return; }
+    if (a === "around") { this.say(this.surface(), true); return; }
+    if (a === "quests") { this.say(this.quests(), true); return; }
+    if (a === "left" || a === "right") {
+      const p = Object.assign({}, this.piece, { x: this.piece.x + (a === "left" ? -1 : 1) });
+      if (this.fits(p)) { this.piece = p; this.afterMove(); this.snd("stack_col_" + Math.max(0, Math.min(9, Math.round((this.pan() / 0.9) * 4.5 + 4.5))), this.pan(), 0.6); this.hint(); }
+      else this.snd("bump", a === "left" ? -0.9 : 0.9, 0.6);
+    } else if (a === "up" || a === "alt") {
+      const turn = (this.piece.turn + (a === "alt" ? 3 : 1)) % 4;
+      for (const dx of [0, -1, 1, -2, 2]) {
+        const p = Object.assign({}, this.piece, { turn, x: this.piece.x + dx });
+        if (this.fits(p)) { this.piece = p; this.afterMove(); this.snd("stack_turn", this.pan(), 0.6); this.hint(); return; }
+      }
+      this.snd("bump", 0, 0.5);
+    } else if (a === "down") {
+      const p = Object.assign({}, this.piece, { y: this.piece.y + 1 });
+      if (this.fits(p)) { this.piece = p; this.score += 1; this.fallT = 0; this.snd("stack_down", this.pan(), 0.35); }
+      else this.lock();
+    } else if (a === "act" || a === "enter") {
+      const d = this.dropDistance();
+      this.piece.y += d; this.score += d * 2;
+      this.snd("stack_drop", this.pan(), 0.8);
+      this.lock();
+    }
+  }
+  afterMove() { if (this.lockT > 0 && this.moves < 12) { this.lockT = 0; this.moves++; } }
+  tick(dt) {
+    if (this.over || !this.piece) return;
+    if (this.started > 0) { this.started -= dt; return; }
+    const p = Object.assign({}, this.piece, { y: this.piece.y + 1 });
+    if (this.fits(p)) {
+      this.lockT = 0;
+      this.fallT += dt;
+      if (this.fallT >= this.speed()) { this.fallT = 0; this.piece = p; }
+    } else {
+      this.lockT += dt;
+      if (this.lockT >= 0.6) this.lock();
+    }
+  }
+  lock() {
+    for (const [x, y] of this.cells()) {
+      if (y < 0) { this.finish(false); return; }
+      this.grid[y][x] = this.piece.kind;
+    }
+    this.snd("stack_lock", this.pan(), 0.7);
+    const full = [];
+    for (let y = 0; y < STACK_H; y++) if (this.grid[y].every(c => c)) full.push(y);
+    if (full.length) {
+      for (const y of full) { this.grid.splice(y, 1); this.grid.unshift(new Array(STACK_W).fill("")); }
+      const n = full.length;
+      this.lines += n;
+      this.score += [0, 100, 300, 500, 800][n] * this.lvl;
+      this.snd("stack_clear_" + n);
+      this.say(["", "One row!", "Two rows!", "Three rows!", "Four rows! A big stack!"][n], false);
+      if (n >= 2) { this.doubles++; if (this.doubles >= 5 && !this.questDoubles) { this.questDoubles = true; this.score += 1000; this.talk("bea", "Five double clears! That's quest work! A thousand points!", false); } }
+      if (n === 4 && !this.questFour) { this.questFour = true; this.score += 2000; this.talk("bea", "Four rows at once! Now that's a dam-fine stack! Two thousand points!", false); }
+      const lvl = Math.min(10, 1 + Math.floor(this.lines / 10));
+      if (lvl > this.lvl) {
+        this.lvl = lvl; this.snd("level");
+        this.talk("bea", ["", "", "Level two! Keep building!", "Level three! Nice and tidy!", "Level four! They're getting quicker!", "Level five! Halfway there!",
+          "Level six! Steady paws!", "Level seven! Fast, fast!", "Level eight! You're a real builder!", "Level nine! Almost done!", "Level ten! Last stretch!"][lvl], false);
+      }
+      if (this.lines >= 100) { this.finish(true); return; }
+    }
+    this.piece = null;
+    this.spawn(false);
+  }
+  finish(won) {
+    this.over = true; this.won = won; this.piece = this.piece || null;
+    this.snd(won ? "win" : "gameover");
+    if (won) { this.music("victory"); this.talk("bea", "One hundred rows! You built the finest stack in the forest!", true); }
+    this.say((won ? "You win! " : "The stack reached the top. Game over. ") + "Score " + this.score + ". " + plural(this.lines, "row") + " cleared.", true);
+  }
+};
+
+// ---- 7. Moon Tiles: mahjong tile matching ------------------------------------------
+// Traditional mahjong tiles are piled in layers. Take away two matching tiles
+// that are free: nothing on top, and open on the left or the right.
+// Any flower matches any flower, and any season matches any season.
+var TILE_KINDS = (function () {
+  const out = [];
+  for (const suit of ["dots", "bamboo", "characters"]) for (let n = 1; n <= 9; n++) out.push({ id: suit + n, name: n + " of " + suit, suit, n, short: n + " " + suit[0].toUpperCase() + suit.slice(1, 3) });
+  for (const w of ["east", "south", "west", "north"]) out.push({ id: "wind_" + w, name: w + " wind", suit: "winds", short: w[0].toUpperCase() + " wind" });
+  for (const d of ["red", "green", "white"]) out.push({ id: "dragon_" + d, name: d + " dragon", suit: "dragons", short: d[0].toUpperCase() + d.slice(1) + " drg" });
+  for (const f of ["plum", "orchid", "chrysanthemum", "bamboo flower"]) out.push({ id: "flower_" + f, name: f + " flower", suit: "flowers", group: "flower", short: f.slice(0, 5) });
+  for (const f of ["spring", "summer", "autumn", "winter"]) out.push({ id: "season_" + f, name: f + " season", suit: "seasons", group: "season", short: f.slice(0, 6) });
+  return out;
+})();
+// Layouts: rectangles of tiles on each layer (columns, rows), centred on each other.
+var TILE_LAYOUTS = [
+  { name: "Lotus Pond", layers: [[6, 5], [3, 2]] },
+  { name: "Lantern Tower", layers: [[8, 6], [6, 3], [3, 2]] },
+  { name: "Moon Palace", layers: [[10, 6], [8, 4], [6, 2], [2, 2]] }
+];
+
+var TilesGame = class extends GameBase {
+  constructor(opts) {
+    super(opts);
+    this.title = "Moon Tiles";
+    this.layoutN = 0; this.hints = 0; this.shuffles = 0;
+    this.deal(true);
+  }
+  intro() {
+    return "Moon Tiles. Mahjong tiles are piled in layers in three gardens. Take away matching pairs of free tiles: a tile is free when nothing is on top of it and its left or right side is open. " +
+      "Any flower matches any flower, and any season matches any season. Left and Right go through the free tiles. Up and Down go to the free tiles above and below. " +
+      "Space chooses a tile; choose a matching tile to take both away. M finds a match for you. U takes back your last pair. L tells you more about the tile you are on.";
+  }
+  get layout() { return TILE_LAYOUTS[this.layoutN]; }
+  deal(first) {
+    // Places for tiles: x and y count half tiles, so upper layers can sit between tiles below.
+    const pos = [];
+    const [w0, h0] = this.layout.layers[0];
+    this.layout.layers.forEach(([w, h], z) => {
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) pos.push({ z, x: (w0 - w) + c * 2, y: (h0 - h) + r * 2 });
+    });
+    // Fill pairs by taking tiles away from the full pile: then every deal can be cleared.
+    const kinds = this.pairKinds(pos.length / 2);
+    for (let tries = 0; tries < 200; tries++) {
+      let left = pos.slice(), ok = true, k = 0;
+      while (left.length) {
+        const free = left.filter(t => this.isFree(t, left));
+        if (free.length < 2) { ok = false; break; }
+        const a = free.splice(Math.floor(this.rng() * free.length), 1)[0], b = free[Math.floor(this.rng() * free.length)];
+        a.kind = kinds[k][0]; b.kind = kinds[k][1]; k++;
+        left = left.filter(t => t !== a && t !== b);
+      }
+      if (ok) break;
+    }
+    this.tiles = pos;
+    this.history = []; this.sel = null; this.cur = 0; this.layoutHints = 0;
+    this.timeT = 0;
+    this.snd(first ? "go" : "level");
+    this.music("tiles");
+    this.say(this.layout.name + ", garden " + (this.layoutN + 1) + " of " + TILE_LAYOUTS.length + ". " + plural(this.tiles.length, "tile") + " in " + plural(this.layout.layers.length, "layer") +
+      ". Quest: clear this garden without using a match hint, for 1000 bonus points.", true);
+    this.talk("lotus", ["Welcome to the Lotus Pond. Slowly, gently, find the pairs.", "The Lantern Tower is taller. Look high and low.", "The Moon Palace! The grandest pile of all. Take your time."][this.layoutN], false);
+    this.sayTile();
+  }
+  pairKinds(n) {
+    const pairs = [];
+    for (const k of TILE_KINDS) {
+      if (k.group) continue;
+      pairs.push([k.id, k.id], [k.id, k.id]);
+    }
+    const fl = TILE_KINDS.filter(k => k.group === "flower").map(k => k.id), se = TILE_KINDS.filter(k => k.group === "season").map(k => k.id);
+    pairs.push([fl[0], fl[1]], [fl[2], fl[3]], [se[0], se[1]], [se[2], se[3]]);
+    for (let i = pairs.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; }
+    return pairs.slice(0, n);
+  }
+  kind(t) { return TILE_KINDS.find(k => k.id === t.kind); }
+  match(a, b) { const ka = this.kind(a), kb = this.kind(b); return a !== b && (a.kind === b.kind || (ka.group && ka.group === kb.group)); }
+  isFree(t, list) {
+    list = list || this.tiles;
+    const on = (o, dz, dx) => o !== t && o.z === t.z + dz && Math.abs(o.y - t.y) < 2 && (dx === null ? Math.abs(o.x - t.x) < 2 : o.x - t.x === dx);
+    if (list.some(o => on(o, 1, null))) return false;
+    const leftBlocked = list.some(o => on(o, 0, -2)), rightBlocked = list.some(o => on(o, 0, 2));
+    return !leftBlocked || !rightBlocked;
+  }
+  free() {
+    return this.tiles.filter(t => this.isFree(t)).sort((a, b) => a.y - b.y || a.x - b.x || b.z - a.z);
+  }
+  pairs() {
+    const f = this.free(), out = [];
+    for (let i = 0; i < f.length; i++) for (let j = i + 1; j < f.length; j++) if (this.match(f[i], f[j])) out.push([f[i], f[j]]);
+    return out;
+  }
+  current() { const f = this.free(); if (!f.length) return null; this.cur = Math.max(0, Math.min(this.cur, f.length - 1)); return f[this.cur]; }
+  where(t) { return "row " + (Math.floor(t.y / 2) + 1) + ", column " + (Math.floor(t.x / 2) + 1) + ", layer " + (t.z + 1); }
+  pan(t) { const [w0] = this.layout.layers[0]; return ((t.x + 1) / (w0 * 2) - 0.5) * 1.6; }
+  sayTile(more) {
+    const t = this.current();
+    if (!t) return;
+    const k = this.kind(t);
+    this.snd("tile_" + (k.suit === "dots" || k.suit === "bamboo" || k.suit === "characters" ? k.suit : "honor"), this.pan(t), 0.5);
+    this.say(k.name + (this.sel === t ? ", chosen" : "") + (more ? ". " + this.where(t) + ". " + this.matchesText(t) : ""), true);
+  }
+  matchesText(t) {
+    const m = this.free().filter(o => this.match(t, o));
+    return m.length ? plural(m.length, "free tile matches", "free tiles match") + " it." : "No free tile matches it yet.";
+  }
+  look() {
+    const f = this.free(), t = this.current();
+    return (t ? this.kind(t).name + ", " + this.where(t) + ". " + this.matchesText(t) + " " : "") + plural(this.tiles.length, "tile") + " left, " + plural(f.length, "free tile") + ", " + plural(this.pairs().length, "pair") + " you can take now.";
+  }
+  status() { return "Score " + this.score + ". " + this.layout.name + ". " + plural(this.tiles.length, "tile") + " left."; }
+  quests() { return "Main quest: clear all three gardens. This is garden " + (this.layoutN + 1) + ". Quest: clear this garden without a match hint. " + (this.layoutHints ? "Missed: you used a hint here." : "So far so good!"); }
+  press(a) {
+    if (this.over) return;
+    if (a === "look") { this.say(this.look(), true); return; }
+    if (a === "status") { this.say(this.status(), true); return; }
+    if (a === "quests") { this.say(this.quests(), true); return; }
+    const f = this.free();
+    if (a === "left" || a === "right") { this.cur = (this.cur + (a === "left" ? -1 : 1) + f.length) % f.length; this.sayTile(); return; }
+    if (a === "up" || a === "down") {
+      const t = this.current(); if (!t) return;
+      const dir = a === "up" ? -1 : 1;
+      const cand = f.filter(o => Math.sign(o.y - t.y) === dir).sort((p, q) => Math.abs(p.y - t.y) - Math.abs(q.y - t.y) || Math.abs(p.x - t.x) - Math.abs(q.x - t.x));
+      if (!cand.length) { this.snd("bump", 0, 0.5); return; }
+      this.cur = f.indexOf(cand[0]); this.sayTile(); return;
+    }
+    if (a === "around") { const t = this.current(); if (t) this.say(this.matchesText(t), true); return; }
+    if (a === "alt" || a === "hint") { this.hint(); return; }
+    if (a === "undo") { this.undo(); return; }
+    if (a === "act" || a === "enter") this.choose();
+  }
+  choose() {
+    const t = this.current(); if (!t) return;
+    if (!this.sel) { this.sel = t; this.snd("tile_select", this.pan(t), 0.7); this.say(this.kind(t).name + " chosen. Now choose its match.", true); return; }
+    if (this.sel === t) { this.sel = null; this.snd("tile_unselect", this.pan(t), 0.6); this.say("Not chosen.", true); return; }
+    if (!this.match(this.sel, t)) { this.snd("buzz", this.pan(t), 0.5); this.say("Not a match. " + this.kind(t).name + " is chosen now.", true); this.sel = t; return; }
+    const a = this.sel;
+    this.tiles = this.tiles.filter(o => o !== a && o !== t);
+    this.history.push([a, t]); this.sel = null;
+    this.score += 20;
+    this.snd("tile_match", this.pan(t));
+    if (!this.tiles.length) { this.cleared(); return; }
+    const p = this.pairs().length;
+    this.say("A pair! " + plural(this.tiles.length, "tile") + " left. " + (p ? "" : "No more pairs are free."), true);
+    if (!p) this.reshuffle();
+    else this.sayTileLater = true;
+  }
+  hint() {
+    const ps = this.pairs();
+    if (!ps.length) { this.reshuffle(); return; }
+    const [a, b] = ps[0];
+    this.hints++; this.layoutHints++; this.score = Math.max(0, this.score - 10);
+    const f = this.free(); this.cur = f.indexOf(a);
+    this.snd("tile_hint", this.pan(a));
+    this.say("Match: " + this.kind(a).name + " at " + this.where(a) + ", and " + this.kind(b).name + " at " + this.where(b) + ". You are on the first one now.", true);
+  }
+  undo() {
+    const last = this.history.pop();
+    if (!last) { this.snd("bump"); this.say("Nothing to take back.", true); return; }
+    this.tiles.push(...last); this.score = Math.max(0, this.score - 20); this.sel = null;
+    this.snd("tile_undo"); this.say("Took back " + this.kind(last[0]).name + " and " + this.kind(last[1]).name + ".", true);
+  }
+  reshuffle() {
+    if (this.shuffles >= 3 + (this.level < 1 ? 2 : 0)) { this.over = true; this.snd("gameover"); this.say("No more pairs, and no shuffles left. Game over. Score " + this.score + ".", true); return; }
+    this.shuffles++;
+    // Shuffle the kinds left so that the pile can still be cleared.
+    const kinds = this.tiles.map(t => t.kind);
+    const byGroup = {};
+    for (const k of kinds) { const g = this.kind({ kind: k }).group || k; (byGroup[g] = byGroup[g] || []).push(k); }
+    const pairs = [];
+    for (const g in byGroup) { const l = byGroup[g]; for (let i = 0; i + 1 < l.length; i += 2) pairs.push([l[i], l[i + 1]]); }
+    for (let tries = 0; tries < 200; tries++) {
+      for (let i = pairs.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; }
+      let left = this.tiles.slice(), ok = true, k = 0;
+      while (left.length) {
+        const free = left.filter(t => this.isFree(t, left));
+        if (free.length < 2) { ok = false; break; }
+        const a = free.splice(Math.floor(this.rng() * free.length), 1)[0], b = free[Math.floor(this.rng() * free.length)];
+        a.kind = pairs[k][0]; b.kind = pairs[k][1]; k++;
+        left = left.filter(t => t !== a && t !== b);
+      }
+      if (ok) break;
+    }
+    this.history = [];
+    this.snd("tile_shuffle");
+    this.talk("lotus", "Let me stir the tiles for you. Shuffle " + this.shuffles + ".", true);
+  }
+  tick(dt) {
+    if (this.over) return;
+    this.timeT += dt;
+    this.ambient(dt, ["amb_breeze", "amb_bird2", "amb_drip"], 10);
+    if (this.sayTileLater) { this.sayTileLater = false; this.sayTile(); }
+  }
+  cleared() {
+    let bonus = Math.max(0, 600 - Math.floor(this.timeT)) * 2;
+    if (!this.layoutHints) bonus += 1000;
+    this.score += bonus;
+    this.snd("zone_clear");
+    this.say(this.layout.name + " cleared! Bonus " + bonus + (this.layoutHints ? "." : ", with the no-hint quest!") + " Score " + this.score + ".", true);
+    this.layoutN++;
+    if (this.layoutN >= TILE_LAYOUTS.length) {
+      this.over = true; this.won = true; this.music("victory");
+      this.talk("lotus", "Every garden is clear. You have a calm and clever mind!", true);
+      return;
+    }
+    this.deal(false);
+  }
+};
+
 var GAMES = [
   { id: "keep", name: "Lantern Keep", kind: "Adventure", make: o => new KeepGame(o),
     desc: "Explore a valley and three dungeons, find keys and bombs, and beat the bosses to win back three crystals.",
@@ -1814,9 +2190,39 @@ var GAMES = [
     keys: "Left and Right: change lanes. Up or Space: jump. Down: duck. L: what is coming. S: lives and score. Q: zone quest." },
   { id: "maze", name: "Moonberry Maze", kind: "Maze chase", make: o => new MazeGame(o),
     desc: "Kip the hamster eats glowberries in garden mazes while four night beetles hunt him. Sunseeds make the beetles sleepy.",
-    keys: "Arrow keys: choose your way. Space: stop. W: the open ways. L: berries and beetles. S: lives and score. Q: quests." }
+    keys: "Arrow keys: choose your way. Space: stop. W: the open ways. L: berries and beetles. S: lives and score. Q: quests." },
+  { id: "stack", name: "Stack Fall", kind: "Falling blocks", make: o => new StackGame(o),
+    desc: "Shapes of four squares fall into a well. Fill whole rows to clear them. Bea the beaver builder cheers you on.",
+    keys: "Left and Right: move. Up: turn. Down: one step down. Space: drop. W: column heights. L: the shape and where it lands. S: score. Q: quests." },
+  { id: "tiles", name: "Moon Tiles", kind: "Mahjong tile matching", make: o => new TilesGame(o),
+    desc: "Take away matching pairs of free mahjong tiles from piles in three gardens. Lotus the crane keeps you company.",
+    keys: "Left and Right: the free tiles. Up and Down: free tiles above and below. Space: choose. M: find a match. U: take back. W: what matches. L: more about this tile. Q: quests." }
 ];
+
+// ---- Saving and continuing a game -----------------------------------------------------
+// A game is saved as plain data. Party games can only be saved between turns.
+var canSave = function (g) {
+  if (!g || g.over) return false;
+  if (g instanceof PartyGame) return !g.prompt && !g.mini && (g.phase === "start" || g.phase === "roll");
+  return true;
+};
+var saveGame = function (g) {
+  return JSON.stringify(g, (k, v) => (k === "events" || k === "rng" || typeof v === "function") ? undefined : v);
+};
+var loadGame = function (info, opts, text) {
+  const g = info.make(Object.assign({}, opts, { seed: 1 }));
+  g.take();
+  const data = JSON.parse(text);
+  // Tiles and pieces refer to each other: rebuild those links.
+  Object.assign(g, data, { opts: Object.assign({}, data.opts || {}, opts) });
+  if (g instanceof TilesGame) { g.sel = null; g.history = []; }
+  if (g instanceof PartyGame) { g.phase = "start"; g.wait = 1; }
+  g.rng = makeRng(Date.now() % 100000 + 7);
+  g.events = [];
+  g.say("Welcome back! " + g.status(), true);
+  return g;
+};
 
 // Node.js tests load this file with require().
 if (typeof module !== "undefined" && module.exports)
-  module.exports = { PARTY_BOARDS, CHARACTERS, makeRng, KeepGame, PartyGame, PeakGame, CometGame, MazeGame, MAZES, MAZE_DIRS_FOR_TEST: MAZE_DIRS, GAMES, KEEP_AREAS, PEAK_LEVELS, COMET_ZONES, PARTY_BOARD };
+  module.exports = { canSave, saveGame, loadGame, StackGame, TilesGame, STACK_SHAPES, TILE_KINDS, TILE_LAYOUTS, PARTY_BOARDS, CHARACTERS, makeRng, KeepGame, PartyGame, PeakGame, CometGame, MazeGame, MAZES, MAZE_DIRS_FOR_TEST: MAZE_DIRS, GAMES, KEEP_AREAS, PEAK_LEVELS, COMET_ZONES, PARTY_BOARD };
