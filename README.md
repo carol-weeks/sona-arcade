@@ -1,6 +1,6 @@
 # Sona Arcade
 
-Five original games in one app, made for blind and sighted players. For Linux (NixOS,
+Seven original games in one app, made for blind and sighted players. For Linux (NixOS,
 GTK 3), Android and Windows.
 
 * **Lantern Keep**, an adventure. Rowan the red panda, ranger of the valley lantern, explores a valley
@@ -16,6 +16,30 @@ GTK 3), Android and Windows.
 * **Moonberry Maze**, a maze chase. Kip the hamster eats glowberries in three garden
   mazes while four night beetles, Snip, Clatter, Bumble and Whirr, hunt him. A sunseed
   makes the beetles sleepy, so Kip can shoo them home.
+* **Stack Fall**, falling blocks. Shapes of four squares fall into a well; fill whole rows
+  to clear them, and clear 100 rows to win. Bea the beaver builder cheers you on.
+* **Moon Tiles**, mahjong tile matching. Take away matching pairs of free mahjong tiles
+  from piles in three gardens, with Lotus the crane.
+
+## Profiles, saving, settings and scores
+
+* When the app opens, choose your profile, make one (a password is optional), or play as
+  a guest. Each profile keeps its own settings, scores and saved games.
+* Pause any game and choose **Save and quit**; next time choose **Continue your saved
+  game**. Closing the app in the middle of a game saves it too.
+* **Settings** has everything: speech on or off and its speed, character voices, sound
+  effects, music and background sounds each with their own volume, difficulty, the
+  helpers in each game, party choices, high contrast and large text, and a button to
+  put every setting back to normal.
+* The **Scoreboard** shows the ten best scores in every game on this computer.
+
+## Simple keys, the same in every game
+
+Arrow keys move. Space or Enter does the main action. Escape or P pauses. H or F1 tells
+the keys for the game. L looks around, S tells the score, Q tells your quests, R repeats
+the last message, W tells what is around you. On Android, big buttons sit under every
+game, and with TalkBack off you can swipe on the game to move, tap for the main action
+and hold to look.
 
 All characters, places, pictures, sounds and music are original and were made for this
 app. The music and sound effects are made by the app itself from simple waves.

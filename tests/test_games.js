@@ -252,9 +252,88 @@ for (let s = 1; s <= 15; s++) { const g = mazeBot(s, ["Easy", "Normal", "Hard"][
 console.log("Moonberry Maze: 15 games, mazes cleared", mazeCleared, "wins", mazeWins);
 if (mazeCleared < 15) fail("Moonberry Maze looks too hard or broken");
 
+// ---- Stack Fall: a bot that tries every place for each shape.
+function stackBot(seed, difficulty) {
+  const g = new G.StackGame({ seed, difficulty });
+  let t = 0;
+  while (!g.over && t < 4000) {
+    t += 0.05; g.tick(0.05); drain(g);
+    if (!g.piece || g.started > 0) continue;
+    let best = null;
+    for (let turn = 0; turn < 4; turn++) for (let x = -2; x < 10; x++) {
+      const p = { kind: g.piece.kind, turn, x, y: g.piece.y };
+      if (!g.fits(p)) continue;
+      while (g.fits(Object.assign({}, p, { y: p.y + 1 }))) p.y++;
+      const grid = g.grid.map(r => r.slice());
+      let bad = false;
+      for (const [cx, cy] of g.cells(p)) { if (cy < 0) bad = true; else grid[cy][cx] = "x"; }
+      if (bad) continue;
+      const lines = grid.filter(r => r.every(c => c)).length;
+      const rest = grid.filter(r => !r.every(c => c));
+      while (rest.length < 20) rest.unshift(new Array(10).fill(""));
+      const heights = []; for (let cx = 0; cx < 10; cx++) { let y = 0; while (y < 20 && !rest[y][cx]) y++; heights.push(20 - y); }
+      const bump = heights.slice(1).reduce((a, hh, i) => a + Math.abs(hh - heights[i]), 0);
+      const score = lines * 8 - g.holes(rest) * 7 - heights.reduce((a, b) => a + b, 0) * 0.5 - bump * 0.4;
+      if (!best || score > best.score) best = { score, turn, x };
+    }
+    if (!best) { g.press("act"); drain(g); continue; }
+    let guard = 0;
+    while (g.piece && g.piece.turn !== best.turn && guard++ < 4) { g.press("up"); drain(g); }
+    guard = 0;
+    while (g.piece && g.piece.x !== best.x && guard++ < 12) { g.press(g.piece.x < best.x ? "right" : "left"); drain(g); }
+    g.press("act"); drain(g);
+  }
+  return g;
+}
+let stackLines = 0, stackWins = 0;
+for (let s = 1; s <= 6; s++) { const g = stackBot(s, ["Easy", "Normal", "Hard"][s % 3]); stackLines += g.lines; if (g.won) stackWins++; }
+console.log("Stack Fall: 6 games, rows cleared", stackLines, "wins", stackWins);
+if (stackLines < 150) fail("Stack Fall bot clears too few rows");
+
+// ---- Moon Tiles: every deal can be cleared by a bot that takes free pairs.
+function tilesBot(seed) {
+  const g = new G.TilesGame({ seed });
+  let guard = 0;
+  while (!g.over && guard++ < 2000) {
+    drain(g);
+    const ps = g.pairs();
+    if (!ps.length) { g.press("hint"); drain(g); continue; }
+    // Prefer pairs that free the most tiles: take one with a tile on a higher layer first.
+    ps.sort((a, b) => (b[0].z + b[1].z) - (a[0].z + a[1].z));
+    const f = g.free();
+    g.cur = f.indexOf(ps[0][0]); g.press("act");
+    g.cur = g.free().indexOf(ps[0][1]); g.press("act");
+    g.tick(0.1);
+  }
+  drain(g);
+  return g;
+}
+let tilesWins = 0;
+for (let s = 1; s <= 12; s++) { const g = tilesBot(s); if (g.won) tilesWins++; }
+console.log("Moon Tiles: bot cleared all three gardens in", tilesWins, "of 12 games");
+if (tilesWins < 10) fail("Moon Tiles deals look unclearable");
+{ // free rule
+  const g = new G.TilesGame({ seed: 3 });
+  const free = g.free();
+  if (!free.length || free.some(t => g.tiles.some(o => o.z === t.z + 1 && Math.abs(o.x - t.x) < 2 && Math.abs(o.y - t.y) < 2))) fail("a covered tile counted as free");
+}
+
+// ---- Saving and continuing: every game comes back the same.
+for (const info of G.GAMES) {
+  const g = info.make({ seed: 11, humans: 1 });
+  for (let i = 0; i < 40; i++) { g.tick(0.1); if (info.id !== "party") g.press(["left", "right", "up"][i % 3]); drain(g); }
+  if (!G.canSave(g)) { if (info.id !== "party") fail("cannot save " + info.id); continue; }
+  const text = G.saveGame(g);
+  const back = G.loadGame(info, { humans: 1 }, text);
+  drain(back);
+  if (back.score !== g.score || back.constructor !== g.constructor) fail("save and continue " + info.id);
+  for (let i = 0; i < 200 && !back.over; i++) { back.tick(0.1); back.press(["left", "act", "down", "right"][i % 4]); drain(back); }
+}
+console.log("Saving and continuing: all games come back");
+
 // Random button pressing never breaks a game.
 for (const info of G.GAMES) for (let s = 1; s <= 5; s++) {
-  const g = info.make({ seed: s, humans: 2 }), rng = G.makeRng(s), acts = ["up", "down", "left", "right", "act", "alt", "look", "status", "around", "yes", "no", "d3", "enter", "wait"];
+  const g = info.make({ seed: s, humans: 2 }), rng = G.makeRng(s), acts = ["up", "down", "left", "right", "act", "alt", "look", "status", "around", "quests", "undo", "hint", "yes", "no", "d3", "enter", "wait"];
   for (let i = 0; i < 3000 && !g.over; i++) { g.press(rng.pick(acts)); g.tick(0.07); drain(g); }
   for (let i = 0; i < 200; i++) { g.tick(0.1); drain(g); }
 }

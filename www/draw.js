@@ -26,6 +26,8 @@ var drawGame = function (game, pen, w, h, contrast) {
   else if (game instanceof PeakGame) drawPeak(game, pen, w, h, P);
   else if (game instanceof CometGame) drawComet(game, pen, w, h, P);
   else if (game instanceof MazeGame) drawMaze(game, pen, w, h, P);
+  else if (game instanceof StackGame) drawStack(game, pen, w, h, P);
+  else if (game instanceof TilesGame) drawTiles(game, pen, w, h, P);
 };
 
 function hud(pen, w, text, P) {
@@ -224,4 +226,43 @@ function drawMaze(g, pen, w, h, P) {
     pen.circle(cx, cy + s * 0.04, s * 0.04, [0.9, 0.4, 0.5]);
   }
   if (g.started > 0) pen.text("Ready!", w / 2, top + (h - top) / 2, 40, P.text, "center");
+}
+
+var STACK_COLORS = { bar: [0.3, 0.8, 0.95], square: [0.98, 0.85, 0.2], tee: [0.7, 0.4, 0.95], hookL: [0.25, 0.45, 0.95], hookR: [0.98, 0.55, 0.15], stepL: [0.9, 0.3, 0.3], stepR: [0.35, 0.85, 0.35] };
+function drawStack(g, pen, w, h, P) {
+  hud(pen, w, "Level " + g.lvl + "   Rows " + g.lines + "/100   Score " + g.score, P);
+  const top = 44, s = Math.floor(Math.min((w * 0.6) / STACK_W, (h - top - 8) / STACK_H)), ox = Math.floor((w - s * STACK_W) / 2 - s * 2);
+  pen.rect(ox - 4, top - 4, s * STACK_W + 8, s * STACK_H + 8, P.text);
+  pen.rect(ox, top, s * STACK_W, s * STACK_H, P.track === P.dark ? P.dark : [0.1, 0.1, 0.2]);
+  const cell = (x, y, c) => { if (y < 0) return; pen.rect(ox + x * s + 1, top + y * s + 1, s - 2, s - 2, c); pen.rect(ox + x * s + 3, top + y * s + 3, s * 0.3, s * 0.3, P.white); };
+  for (let y = 0; y < STACK_H; y++) for (let x = 0; x < STACK_W; x++) if (g.grid[y][x]) cell(x, y, STACK_COLORS[g.grid[y][x]]);
+  if (g.piece) {
+    const d = g.dropDistance(), ghost = Object.assign({}, g.piece, { y: g.piece.y + d });
+    for (const [x, y] of g.cells(ghost)) if (y >= 0) { pen.rect(ox + x * s + 2, top + y * s + 2, s - 4, 3, P.text); pen.rect(ox + x * s + 2, top + y * s + s - 5, s - 4, 3, P.text); }
+    for (const [x, y] of g.cells()) cell(x, y, STACK_COLORS[g.piece.kind]);
+  }
+  const nx = ox + s * STACK_W + s, ny = top + s;
+  pen.text("Next", nx, ny, Math.max(14, s * 0.7), P.text, "left");
+  for (const [x, y] of STACK_SHAPES[g.next].cells) pen.rect(nx + x * s * 0.8, ny + s * 0.6 + y * s * 0.8, s * 0.8 - 2, s * 0.8 - 2, STACK_COLORS[g.next]);
+  if (g.started > 0) pen.text("Ready!", ox + s * STACK_W / 2, top + s * STACK_H / 2, 40, P.text, "center");
+}
+
+// Moon Tiles: ivory tiles with big, clear labels. Upper layers sit a little up and left.
+function drawTiles(g, pen, w, h, P) {
+  hud(pen, w, g.layout.name + "   Tiles " + g.tiles.length + "   Score " + g.score, P);
+  const [w0, h0] = g.layout.layers[0], top = 50;
+  const tw = Math.floor(Math.min((w - 40) / (w0 + 0.6), (h - top - 20) / (h0 * 1.3 + 0.6))), th = Math.floor(tw * 1.3), lift = Math.max(3, tw * 0.12);
+  const ox = Math.floor((w - tw * w0) / 2), oy = top + 10;
+  const cur = g.current(), suitCol = { dots: [0.1, 0.4, 0.8], bamboo: [0.1, 0.55, 0.25], characters: [0.75, 0.1, 0.15], winds: [0.15, 0.15, 0.15], dragons: [0.75, 0.1, 0.15], flowers: [0.7, 0.2, 0.6], seasons: [0.75, 0.45, 0.05] };
+  const order = g.tiles.slice().sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
+  for (const t of order) {
+    const k = g.kind(t), X = ox + t.x / 2 * tw - t.z * lift, Y = oy + t.y / 2 * th - t.z * lift;
+    pen.rect(X + 3, Y + 3, tw - 2, th - 2, [0.25, 0.2, 0.15]);
+    const free = g.isFree(t);
+    pen.rect(X, Y, tw - 2, th - 2, t === g.sel ? P.gold : free ? [0.98, 0.96, 0.88] : [0.78, 0.76, 0.7]);
+    if (t === cur) { pen.rect(X, Y, tw - 2, 4, P.red); pen.rect(X, Y + th - 6, tw - 2, 4, P.red); pen.rect(X, Y, 4, th - 2, P.red); pen.rect(X + tw - 6, Y, 4, th - 2, P.red); }
+    const col = k.id === "dragon_green" ? [0.1, 0.55, 0.25] : k.id === "dragon_white" ? [0.3, 0.3, 0.6] : suitCol[k.suit];
+    if (k.n) { pen.text(String(k.n), X + tw / 2, Y + th * 0.5, tw * 0.5, col, "center"); pen.text(k.suit.slice(0, 3), X + tw / 2, Y + th * 0.82, tw * 0.24, col, "center"); }
+    else { pen.text(k.short.split(" ")[0], X + tw / 2, Y + th * 0.45, tw * 0.24, col, "center"); pen.text(k.suit.slice(0, k.suit.length - 1), X + tw / 2, Y + th * 0.75, tw * 0.2, col, "center"); }
+  }
 }
